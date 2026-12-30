@@ -2,7 +2,7 @@ import { purgeCache } from '@netlify/cache'
 import type { Context } from '@netlify/functions'
 import { CACHE_TAG, createApi } from './api'
 import { blobStore } from './blobs'
-import { smtpMailer } from './smtp'
+import { mailerFromEnv, smtpMailer } from './smtp'
 
 export default async function handler(request: Request, context: Context): Promise<Response> {
   // Previews and local runs get their own storage, so testing never touches real entries.
@@ -10,7 +10,8 @@ export default async function handler(request: Request, context: Context): Promi
   const api = createApi({
     store: blobStore(live ? 'tournament' : 'tournament-test'),
     password: process.env.ORGANISER_PASSWORD,
-    mailer: smtpMailer(process.env),
+    mailer: mailerFromEnv(process.env),
+    connect: (mailbox) => smtpMailer(mailbox, process.env),
     purge: async () => {
       if (!live) return
       try {

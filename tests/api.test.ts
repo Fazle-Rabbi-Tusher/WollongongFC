@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createApi } from '../server/api'
 import type { Mail, Mailer } from '../server/mail'
 import { memoryStore, type Store } from '../server/store'
-import type { Entry, Match, OrganiserData, PublicData, Registration } from '../shared/types'
+import type { Entry, Mailbox, Match, OrganiserData, PublicData, Registration, Settings } from '../shared/types'
 import { entry } from './fixtures'
 
 const PASSWORD = 'correct horse battery'
@@ -12,7 +12,9 @@ let store: Store
 let sent: Mail[]
 let clock: Date
 let mailer: Mailer | null
-let mailFails: boolean
+let mailFails: false | Error
+/** Every account the server has tried to send from. */
+let opened: Mailbox[]
 let password: string | undefined
 let session: string
 let pending: Promise<unknown>[]
@@ -22,20 +24,28 @@ beforeEach(() => {
   sent = []
   clock = EARLY
   mailFails = false
+  opened = []
   password = PASSWORD
   session = ''
   pending = []
-  mailer = {
-    inbox: 'inbox@example.com',
-    send: async (mail) => {
-      if (mailFails) throw new Error('no mail today')
-      sent.push(mail)
-    },
-  }
+  mailer = mailerFor('inbox@example.com')
 })
 
+const mailerFor = (inbox: string): Mailer => ({
+  inbox,
+  send: async (mail) => {
+    if (mailFails) throw mailFails
+    sent.push(mail)
+  },
+})
+const connect = (mailbox: Mailbox) => {
+  opened.push(mailbox)
+  return mailerFor(mailbox.address)
+}
+const refusal = (code: string) => Object.assign(new Error('535 raw words from the mail server'), { code })
+
 async function call<T = unknown>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-  const api = createApi({ store, password, mailer, now: () => clock })
+  const api = createApi({ store, password, mailer, connect, now: () => clock })
   const response = await api(
     new Request(`https://cup.example${path}`, {
       method,
@@ -81,6 +91,37 @@ describe('registering a team', () => {
     expect(data.reference).toMatch(/^WFC-[A-HJKMNP-Z2-9]{4}$/)
   })
 
+  it('moves a bank account that was typed as the PayID into its own boxes', async () => {
+    await store.set('settings', { payId: 'BSB: 000000 ac: 123456789', payIdName: 'WFC Organisers' })
+    const key = await register()
+    const bank = { payId: '', bsb: '000-000', accountNumber: '123456789', payIdName: 'WFC Organisers' }
+    expect((await call<Entry>('GET', `/api/entry/${key}`)).data).toMatchObject(bank)
+    expect(sent[1]!.text).toContain('BSB: 000-000\nAccount number: 123456789\nAccount name: WFC Organisers')
+    await signIn()
+    expect((await organiser()).settings).toMatchObject(bank)
+    expect((await call<Settings>('PUT', '/api/organiser/settings', { venue: 'Main oval' })).data).toMatchObject({ ...bank, venue: 'Main oval' })
+  })
+
+  it('gives captains the bank account too, or only that, or neither', async () => {
+    const key = await register()
+    const view = async () => (await call<Entry>('GET', `/api/entry/${key}`)).data
+    expect(await view()).toMatchObject({ payId: '', bsb: '', accountNumber: '' })
+    expect(sent[1]!.text).toContain('The organisers will send you the payment details shortly.')
+
+    await signIn()
+    await call('PUT', '/api/organiser/settings', { bsb: '000 000', accountNumber: '1234 5678', payIdName: 'WFC Organisers' })
+    expect(await view()).toMatchObject({ payId: '', bsb: '000-000', accountNumber: '12345678', payIdName: 'WFC Organisers' })
+    await register('Bank Only')
+    expect(sent[3]!.subject).toBe('Bank Only: pay $300 to confirm your place')
+    expect(sent[3]!.text).toContain('BSB: 000-000\nAccount number: 12345678\nAccount name: WFC Organisers\nAmount: $300')
+    expect(sent[3]!.text).not.toMatch(/PayID|not both/)
+
+    await call('PUT', '/api/organiser/settings', { payId: 'cup@example.com' })
+    await register('Either Way')
+    expect(sent[5]!.text).toContain('PayID: cup@example.com\nBSB: 000-000')
+    expect(sent[5]!.text).toContain('Pay the PayID or the bank account, not both.')
+  })
+
   it('locks in the price on the day of registration', async () => {
     const early = await register('Early Birds')
     clock = new Date('2026-12-31T13:00:00Z')
@@ -103,7 +144,7 @@ describe('registering a team', () => {
   })
 
   it('still saves the team if email fails, and tells the organisers', async () => {
-    mailFails = true
+    mailFails = new Error('no mail today')
     await register()
     await signIn()
     const { teams, mail } = await organiser()
@@ -160,7 +201,9 @@ describe('registering a team', () => {
 
 describe('what the public can see', () => {
   it('names a team only once organisers confirm it, and never shares contact details', async () => {
-    await store.set('settings', { payId: 'cup@example.com', payIdName: 'WFC Organisers', alertEmails: 'one@example.com' })
+    const secrets: Partial<Settings> = { payId: 'cup@example.com', bsb: '000-111', accountNumber: '55667788', payIdName: 'WFC Organisers', alertEmails: 'one@example.com' }
+    await store.set('settings', secrets)
+    await store.set('mailbox', { address: 'sender@example.com', password: 'abcdabcdabcdabcd' } satisfies Mailbox)
     const key = await register()
     let data = await publicData()
     expect(data).toMatchObject({ teams: [], held: 1 })
@@ -175,9 +218,10 @@ describe('what the public can see', () => {
     expect(data.teams[0]!.starters[0]).toEqual({ name: 'Ana Ruiz', number: 1, captain: true })
 
     const all = JSON.stringify(data)
-    for (const secret of ['ana@example.com', '0412', key, 'cup@example.com', 'WFC Organisers', 'one@example.com', 'WFC-']) {
+    for (const secret of ['ana@example.com', '0412', key, ...Object.values(secrets), 'sender@example.com', 'abcdabcd', 'WFC-']) {
       expect(all).not.toContain(secret)
     }
+    for (const setting of Object.keys(secrets)) expect(data.settings).not.toHaveProperty(setting)
   })
 
   it('gives nothing away for a wrong entry link', async () => {
@@ -224,6 +268,9 @@ describe('the organiser area', () => {
       ['POST', '/api/organiser/teams'],
       ['PUT', '/api/organiser/matches'],
       ['POST', '/api/organiser/test-email'],
+      ['PUT', '/api/organiser/mailbox'],
+      ['DELETE', '/api/organiser/mailbox'],
+      ['POST', '/api/organiser/teams/abcdefabcdef/email'],
     ]
     for (const [method, path] of routes) expect((await call(method, path, method === 'GET' ? undefined : {})).status).toBe(401)
     expect((await call('POST', '/api/login', { password: 'wrong' })).status).toBe(401)
@@ -259,9 +306,40 @@ describe('the organiser area', () => {
     await signIn()
     const { teams } = await organiser()
     sent = []
-    await call('PATCH', `/api/organiser/teams/${teams[0]!.id}`, { status: 'confirmed' })
+    const paid = await call<{ emailed: string }>('PATCH', `/api/organiser/teams/${teams[0]!.id}`, { status: 'confirmed' })
     await call('PATCH', `/api/organiser/teams/${teams[0]!.id}`, { note: 'Paid by Ben' })
-    expect(sent.map((mail) => mail.subject)).toEqual(['Coastal Kings is confirmed for the Wollongong Football Cup'])
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ to: ['ana@example.com'], subject: 'Coastal Kings is confirmed for the Wollongong Football Cup' })
+    expect(paid.data.emailed).toBe('sent')
+    expect((await organiser()).mail[teams[0]!.id]).toMatchObject({ organisers: 'sent', captain: 'sent', confirmed: 'sent' })
+  })
+
+  it('says when that email did not go through, and can send it again', async () => {
+    await register()
+    await signIn()
+    const { id } = (await organiser()).teams[0]!
+    mailFails = refusal('EAUTH')
+    const paid = await call<Registration & { emailed: string }>('PATCH', `/api/organiser/teams/${id}`, { status: 'confirmed' })
+    expect([paid.status, paid.data.status, paid.data.emailed]).toEqual([200, 'confirmed', 'failed'])
+    expect((await organiser()).mail[id]).toMatchObject({ captain: 'sent', confirmed: 'failed' })
+    const again = await call('POST', `/api/organiser/teams/${id}/email`, {})
+    expect([again.status, again.data.error]).toEqual([502, 'That address and app password were not accepted. Check both, or create a new app password.'])
+
+    mailFails = false
+    sent = []
+    expect((await call('POST', `/api/organiser/teams/${id}/email`, {})).status).toBe(200)
+    expect(sent.map((mail) => mail.to)).toEqual([['ana@example.com']])
+    expect((await organiser()).mail[id]).toMatchObject({ captain: 'sent', confirmed: 'sent' })
+  })
+
+  it('only sends that email to teams that are paid', async () => {
+    await register()
+    await signIn()
+    const { id } = (await organiser()).teams[0]!
+    sent = []
+    expect((await call('POST', `/api/organiser/teams/${id}/email`, {})).status).toBe(409)
+    expect((await call('POST', '/api/organiser/teams/abcdefabcdef/email', {})).status).toBe(404)
+    expect(sent).toHaveLength(0)
   })
 
   it('edits and deletes a team', async () => {
@@ -309,7 +387,10 @@ describe('the organiser area', () => {
   it('does not try to email a captain with no address', async () => {
     await signIn()
     const { data: team } = await call<Registration>('POST', '/api/organiser/teams', { sheet: { teamName: 'No Mail' }, captain: { name: 'Jo' } })
-    expect((await call('PATCH', `/api/organiser/teams/${team.id}`, { status: 'confirmed' })).status).toBe(200)
+    const paid = await call('PATCH', `/api/organiser/teams/${team.id}`, { status: 'confirmed' })
+    expect(paid.status).toBe(200)
+    expect(paid.data).not.toHaveProperty('emailed')
+    expect((await call('POST', `/api/organiser/teams/${team.id}/email`, {})).data.error).toBe('This captain has no email address.')
     expect(sent).toHaveLength(0)
   })
 
@@ -376,9 +457,82 @@ describe('the organiser area', () => {
   it('sends a test email, or explains why not', async () => {
     await signIn()
     expect((await call<{ to: string[] }>('POST', '/api/organiser/test-email', {})).data.to).toEqual(['inbox@example.com'])
-    mailFails = true
+    mailFails = new Error('no mail today')
     expect((await call('POST', '/api/organiser/test-email', {})).data.error).toContain('no mail today')
+    mailFails = refusal('ETIMEDOUT')
+    expect((await call('POST', '/api/organiser/test-email', {})).data.error).toBe('The mail server did not answer. Wait a minute, then try again.')
     mailer = null
     expect((await call('POST', '/api/organiser/test-email', {})).status).toBe(409)
+  })
+})
+
+describe('turning on email from the organiser area', () => {
+  const account = { address: 'sender@example.com', password: 'abcd efgh ijkl mnop' }
+  beforeEach(async () => {
+    mailer = null
+    await signIn()
+  })
+
+  it('starts off, and marking a team as paid still works', async () => {
+    const key = await register()
+    const { mailbox, teams } = await organiser()
+    expect(mailbox).toBeNull()
+    const paid = await call('PATCH', `/api/organiser/teams/${teams[0]!.id}`, { status: 'confirmed' })
+    expect([paid.status, 'emailed' in paid.data]).toEqual([200, false])
+    expect((await call('POST', `/api/organiser/teams/${teams[0]!.id}/email`, {})).data.error).toBe('Email is not set up yet.')
+    expect((await call<Entry>('GET', `/api/entry/${key}`)).data.emailed).toBe(false)
+    expect(sent).toHaveLength(0)
+  })
+
+  it('sends a test, then emails captains by itself', async () => {
+    const done = await call<{ to: string[] }>('PUT', '/api/organiser/mailbox', account)
+    expect([done.status, done.data]).toEqual([200, { to: ['sender@example.com'] }])
+    expect(opened).toEqual([{ address: 'sender@example.com', password: 'abcdefghijklmnop' }])
+    expect(sent.map((mail) => mail.subject)).toEqual(['Test from the Wollongong Football Cup site'])
+
+    const key = await register()
+    expect(sent.slice(1).map((mail) => mail.to)).toEqual([['sender@example.com'], ['ana@example.com']])
+    expect((await call<Entry>('GET', `/api/entry/${key}`)).data.emailed).toBe(true)
+    const { id } = (await organiser()).teams[0]!
+    expect((await call<{ emailed: string }>('PATCH', `/api/organiser/teams/${id}`, { status: 'confirmed' })).data.emailed).toBe('sent')
+    expect(sent.at(-1)).toMatchObject({ to: ['ana@example.com'], subject: 'Coastal Kings is confirmed for the Wollongong Football Cup' })
+  })
+
+  it('stays off if the test does not go out', async () => {
+    mailFails = refusal('EAUTH')
+    const refused = await call<{ fields: object }>('PUT', '/api/organiser/mailbox', account)
+    expect([refused.status, refused.data]).toEqual([
+      502,
+      { error: 'Email is still off.', fields: { password: 'That address and app password were not accepted. Check both, or create a new app password.' } },
+    ])
+    expect((await organiser()).mailbox).toBeNull()
+    expect(await store.get('mailbox')).toBeNull()
+  })
+
+  it('never tries a normal password', async () => {
+    for (const password of ['', 'MyDog2019!', 'abcdefghijklmno', 'abcdefghijklmnopq', 'abcd1234abcd1234']) {
+      const { status, data } = await call<{ fields: object }>('PUT', '/api/organiser/mailbox', { ...account, password })
+      expect([status, Object.keys(data.fields)]).toEqual([422, ['password']])
+    }
+    expect((await call<{ fields: object }>('PUT', '/api/organiser/mailbox', { password: account.password })).data.fields).toHaveProperty('address')
+    expect(opened).toHaveLength(0)
+  })
+
+  it('never shows the app password again, and can be turned off', async () => {
+    await call('PUT', '/api/organiser/mailbox', account)
+    const data = await organiser()
+    expect(data.mailbox).toEqual({ address: 'sender@example.com', setInNetlify: false })
+    expect(JSON.stringify(data)).not.toMatch(/abcd|mnop/)
+    expect((await call('DELETE', '/api/organiser/mailbox')).status).toBe(200)
+    expect((await organiser()).mailbox).toBeNull()
+    await register()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('leaves a mailbox that is set in Netlify alone', async () => {
+    mailer = mailerFor('inbox@example.com')
+    expect((await call('PUT', '/api/organiser/mailbox', account)).status).toBe(409)
+    expect((await organiser()).mailbox).toEqual({ address: 'inbox@example.com', setInNetlify: true })
+    expect(opened).toHaveLength(0)
   })
 })

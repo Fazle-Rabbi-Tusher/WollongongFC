@@ -241,6 +241,13 @@
   align-content: start;
   gap: 16px;
 }
+.team-row-lost {
+  color: var(--bad);
+  font-weight: 700;
+}
+.team-more .form-problem a {
+  color: inherit;
+}
 .team-links {
   display: flex;
   flex-wrap: wrap;
@@ -496,6 +503,41 @@ select[aria-busy='true'] {
 }
 .score-state .link {
   color: var(--bad);
+}
+
+/* ---------- email ---------- */
+.email-setup {
+  max-width: 760px;
+}
+.email-setup a {
+  color: var(--blue);
+  font-weight: 700;
+}
+.email-list {
+  display: grid;
+  gap: 4px;
+  margin-block: 10px 22px;
+  padding-left: 20px;
+  list-style: disc;
+}
+.email-setup .steps {
+  margin-block: 30px 0;
+  gap: 26px;
+}
+.email-setup .steps li > div {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.email-setup .steps p {
+  max-width: 56ch;
+}
+.email-setup .steps .field-row {
+  width: min(100%, 420px);
+  margin-block: 8px;
+}
+.email-setup > .field-hint {
+  margin-top: 16px;
 }
 
 /* ---------- settings ---------- */

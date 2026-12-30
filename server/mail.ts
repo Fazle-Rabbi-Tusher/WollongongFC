@@ -1,5 +1,6 @@
 import { formatDate, formatTimeRange, money } from '../shared/format'
 import { FORMATIONS, LINE_NAMES } from '../shared/formations'
+import { canPay, waysToPay } from '../shared/payment'
 import type { Registration, Settings } from '../shared/types'
 
 export interface Mail {
@@ -14,6 +15,16 @@ export interface Mailer {
   /** Where organiser alerts go if no addresses are set. */
   inbox: string
   send(mail: Mail, fromName: string): Promise<void>
+}
+
+/** What went wrong with an email, in words an organiser can act on. */
+export function mailProblem(error: unknown): string {
+  const { code, message } = error instanceof Error ? (error as Error & { code?: string }) : {}
+  if (code === 'EAUTH') return 'That address and app password were not accepted. Check both, or create a new app password.'
+  if (code && ['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS', 'ETLS'].includes(code)) {
+    return 'The mail server did not answer. Wait a minute, then try again.'
+  }
+  return `The mail server refused it: ${message ?? 'unknown error'}`
 }
 
 const escape = (value: string) =>
@@ -102,27 +113,32 @@ export function captainMail(team: Registration, settings: Settings, origin: stri
   const amount = team.amountDue === null ? '' : money(team.amountDue)
   const name = team.sheet.teamName
   const intro = `Hi ${firstName(team.captain.name)}, ${name} is registered for the ${settings.name}. Your place is confirmed once your entry fee arrives.`
-  const rows: Row[] = settings.payId
+  const ready = canPay(settings)
+  const { byPayId, byBank } = waysToPay(settings)
+  const rows: Row[] = [
+    ...(byPayId ? [['PayID', settings.payId] as Row] : []),
+    ...(byBank ? [['BSB', settings.bsb] as Row, ['Account number', settings.accountNumber] as Row] : []),
+    ...(ready && settings.payIdName ? [['Account name', settings.payIdName] as Row] : []),
+    ...(amount ? [['Amount', amount] as Row] : []),
+    ['Reference', team.reference],
+  ]
+  const check = ready
     ? [
-        ['PayID', settings.payId],
-        ...(settings.payIdName ? [['Account name', settings.payIdName] as Row] : []),
-        ...(amount ? [['Amount', amount] as Row] : []),
-        ['Reference', team.reference],
+        byPayId && byBank && 'Pay the PayID or the bank account, not both.',
+        settings.payIdName && `Before you send, check that your bank shows the name ${settings.payIdName}.`,
+        'Add the reference so we can match your payment.',
       ]
-    : [...(amount ? [['Amount', amount] as Row] : []), ['Reference', team.reference]]
-  const check = settings.payId
-    ? settings.payIdName
-      ? `Your bank shows the account name before you pay. Check it says ${settings.payIdName}, and add the reference so we can match your payment.`
-      : 'Add the reference so we can match your payment.'
-    : 'The organisers will send you the PayID shortly.'
+        .filter(Boolean)
+        .join(' ')
+    : 'The organisers will send you the payment details shortly.'
   const event = when(settings)
   return {
     to: [team.captain.email],
-    subject: amount && settings.payId ? `${name}: pay ${amount} to confirm your place` : `${name} is registered`,
+    subject: amount && ready ? `${name}: pay ${amount} to confirm your place` : `${name} is registered`,
     text: `${intro}\n\n${rowsText(rows)}\n\n${check}\n\nPayment details and your team sheet: ${link}\n\n${event}`,
     html: page(
       settings,
-      amount && settings.payId ? `Pay ${amount} to confirm your place` : `${name} is registered`,
+      amount && ready ? `Pay ${amount} to confirm your place` : `${name} is registered`,
       `${paragraph(intro)}${rowsHtml(rows)}${paragraph(check)}${button('Open your entry', link)}<p style="margin:24px 0 0;color:#5a6152;font-size:14px">${escape(event)}</p>`,
     ),
   }

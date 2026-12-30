@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { money, plural } from '../../shared/format'
 import { priceAt } from '../../shared/fees'
 import { FORMATION_IDS, FORMATIONS, LINE_NAMES, STARTERS } from '../../shared/formations'
-import type { Captain, Registration, RegistrationStatus, Settings } from '../../shared/types'
+import { canPay, waysToPay } from '../../shared/payment'
+import type { Captain, MailLog, MailOutcome, Registration, RegistrationStatus, Settings } from '../../shared/types'
 import { nameKey, type Errors } from '../../shared/validation'
 import { Kit } from '../art/Kit'
 import { CaptainFields } from '../components/CaptainFields'
@@ -62,7 +63,7 @@ export function Teams() {
             </button>
           )}
           {settings.registrationOpen && open > 0 && (
-            <CopyButton link label="Copy sign-up link" text={`${server.origin}/register`} />
+            <CopyButton share label="Share sign-up link" text={`${server.origin}/register`} />
           )}
         </div>
       </div>
@@ -105,16 +106,16 @@ export function Teams() {
 /** What still needs setting up before captains can pay without any help. */
 function ToDo() {
   const { data } = useOrganiser()
-  const { settings, emailOn } = data
+  const { settings, mailbox } = data
   const items = [
-    !settings.payId && (
+    !canPay(settings) && (
       <>
-        <strong>Add your PayID.</strong> Until you do, captains are told it is coming.
+        <strong>Add your PayID or bank account.</strong> Until you do, captains are told it is coming.
       </>
     ),
-    settings.payId && !settings.payIdName && (
+    canPay(settings) && !settings.payIdName && (
       <>
-        <strong>Add the account name on your PayID.</strong> Captains check it against their bank before paying.
+        <strong>Add the account name.</strong> Captains check it against their bank before paying.
       </>
     ),
     !settings.contactEmail && !settings.contactInstagram && (
@@ -123,7 +124,7 @@ function ToDo() {
       </>
     ),
   ].filter(Boolean)
-  if (!items.length && emailOn) return null
+  if (!items.length && mailbox) return null
   return (
     <section className="to-do" aria-labelledby="to-do-title">
       <h2 id="to-do-title">To finish setting up</h2>
@@ -133,11 +134,12 @@ function ToDo() {
             <span>{item}</span> <Link to="/organiser/settings">Open settings</Link>
           </li>
         ))}
-        {!emailOn && (
+        {!mailbox && (
           <li>
             <span>
-              <strong>Email is off.</strong> New teams only show up here. The README has the steps to turn it on.
-            </span>
+              <strong>Turn on email.</strong> Until you do, nobody is emailed when a team registers or when you mark it as paid.
+            </span>{' '}
+            <Link to="/organiser/settings/email">Set up email</Link>
           </li>
         )}
       </ul>
@@ -150,8 +152,18 @@ const entryLink = (team: Registration) => `${server.origin}/entry/${team.key}`
 function paymentText(team: Registration, settings: Settings) {
   const first = team.captain.name.split(' ')[0]
   const amount = team.amountDue === null ? 'the entry fee' : money(team.amountDue)
-  const to = settings.payIdName ? `${settings.payId} (${settings.payIdName})` : settings.payId
-  return `Hi ${first}, to confirm ${team.sheet.teamName} for the ${settings.name}, please pay ${amount} to PayID ${to} with the reference ${team.reference}. Your entry: ${entryLink(team)}`
+  const { byPayId, byBank } = waysToPay(settings)
+  const to = [byPayId && `PayID ${settings.payId}`, byBank && `BSB ${settings.bsb} account ${settings.accountNumber}`].filter(Boolean).join(' or ')
+  const name = settings.payIdName && ` (${settings.payIdName})`
+  return `Hi ${first}, to confirm ${team.sheet.teamName} for the ${settings.name}, please pay ${amount} to ${to}${name} with the reference ${team.reference}. Your entry: ${entryLink(team)}`
+}
+
+/** An email about this team that did not go through, and still matters. */
+function lostEmail(status: RegistrationStatus, mail?: MailLog) {
+  if (status === 'confirmed' && mail?.confirmed === 'failed') return 'The email to tell the captain they are in did not go through.'
+  if (status === 'pending' && mail?.captain === 'failed') return 'The email with the payment details did not go through.'
+  if (status === 'pending' && mail?.organisers === 'failed') return 'Your own email about this team did not go through.'
+  return ''
 }
 
 interface TeamRowProps {
@@ -166,8 +178,15 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
   const details = useId()
   const { sheet, captain, status } = team
   const change = (body: Partial<Registration>, done: string) => () => send('PATCH', `teams/${team.id}`, body, done)
-  const mailFailed = data.mail[team.id]?.captain === 'failed' || data.mail[team.id]?.organisers === 'failed'
-  const text = data.settings.payId ? paymentText(team, data.settings) : ''
+  const markPaid = () =>
+    send<Registration & { emailed?: MailOutcome }>('PATCH', `teams/${team.id}`, { status: 'confirmed' }, ({ emailed }) => {
+      if (emailed === 'sent') return `${sheet.teamName} marked as paid. We emailed the captain.`
+      return `${sheet.teamName} marked as paid. ${emailed ? 'The email to the captain did not go through.' : 'Let the captain know, as no email was sent.'}`
+    })
+  const mail = data.mail[team.id]
+  const lost = lostEmail(status, mail)
+  const canEmail = status === 'confirmed' && data.mailbox !== null && captain.email !== '' && mail?.confirmed !== 'sent'
+  const text = canPay(data.settings) ? paymentText(team, data.settings) : ''
   const inMatches = data.matches.some((match) => match.home.teamId === team.id || match.away.teamId === team.id)
   const leaving = inMatches ? ' Their matches stay until you change them.' : ''
 
@@ -178,6 +197,7 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
         <div className="team-row-who">
           <h3>{sheet.teamName}</h3>
           <p>{captain.name}</p>
+          {lost && <p className="team-row-lost">Email did not go through</p>}
         </div>
         <p className="team-row-reach">
           {captain.mobile && <a href={`tel:${captain.mobile.replace(/\s/g, '')}`}>{captain.mobile}</a>}
@@ -189,13 +209,7 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
           <span>{team.reference}</span>
         </p>
         <div className="team-row-act">
-          {status === 'pending' && (
-            <ActionButton
-              onAct={change({ status: 'confirmed' }, `${sheet.teamName} marked as paid.${data.emailOn && captain.email ? ' We emailed the captain.' : ''}`)}
-            >
-              Mark as paid
-            </ActionButton>
-          )}
+          {status === 'pending' && <ActionButton onAct={markPaid}>Mark as paid</ActionButton>}
           <button type="button" className="btn line small" aria-expanded={open} aria-controls={details} onClick={() => setOpen(!open)}>
             {open ? 'Close' : 'Details'}
           </button>
@@ -203,14 +217,17 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
       </div>
       {open && (
         <div className="team-more" id={details}>
-          {mailFailed && (
-            <p className="form-problem">An email about this team did not go through. Check the captain&rsquo;s address, and your email setup.</p>
+          {lost && (
+            <p className="form-problem">
+              {lost} Check the address, and <Link to="/organiser/settings/email">your email set-up</Link>.
+            </p>
           )}
           <Squad team={team} />
           <div className="team-tools">
             <p>
               Registered {registeredAt(team.createdAt)}.{' '}
               {status === 'confirmed' && team.confirmedAt && `Marked as paid ${registeredAt(team.confirmedAt)}.`}
+              {status === 'confirmed' && mail?.confirmed === 'sent' && ' We emailed the captain.'}
             </p>
             {status === 'pending' && text && (
               <p className="team-links">
@@ -230,6 +247,14 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
               <button type="button" className="btn small" onClick={onEdit}>
                 Edit team
               </button>
+              {canEmail && (
+                <ActionButton
+                  className="btn line small"
+                  onAct={() => send('POST', `teams/${team.id}/email`, {}, `We emailed ${captain.name} that ${sheet.teamName} is in.`)}
+                >
+                  Email the captain they are in
+                </ActionButton>
+              )}
               <CopyButton link label="Copy captain’s link" text={entryLink(team)} />
               {status === 'confirmed' && (
                 <ActionButton className="btn line small" onAct={change({ status: 'pending' }, `${sheet.teamName} is waiting for payment again.`)}>

@@ -49,7 +49,7 @@ export function Top({ children, className = '' }: { children: ReactNode; classNa
 
 interface PageTopProps {
   title: string
-  /** Adds a button that copies this page's address. Leave it off private pages. */
+  /** Adds a button that shares this page's address. Leave it off private pages. */
   share?: boolean
   children?: ReactNode
 }
@@ -65,7 +65,7 @@ export function PageTop({ title, share = false, children }: PageTopProps) {
         {children && <div className="page-intro">{children}</div>}
         {share && (
           <div className="page-share">
-            <CopyButton link label="Copy link" text={server.origin + pathname} />
+            <CopyButton share label="Share" text={server.origin + pathname} />
           </div>
         )}
       </div>
@@ -75,7 +75,7 @@ export function PageTop({ title, share = false, children }: PageTopProps) {
 
 export function Footer() {
   const { settings, ready } = useTournament()
-  const { contactEmail, contactInstagram } = settings
+  const { contactEmail, contactInstagram, terms } = settings
   return (
     <footer className="footer on-dark">
       <div className="wrap footer-in">
@@ -94,6 +94,14 @@ export function Footer() {
           {contactEmail && (
             <li>
               <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
+            </li>
+          )}
+          <li>
+            <Link to="/rules">Game rules</Link>
+          </li>
+          {terms && (
+            <li>
+              <Link to="/terms">Terms and conditions</Link>
             </li>
           )}
           <li>

@@ -180,10 +180,19 @@ function RegisterForm() {
               {problem || [errors.squad, `${plural(wrong, 'field')} above ${wrong === 1 ? 'needs' : 'need'} fixing.`].filter(Boolean).join(' ')}
             </p>
           )}
+          {settings.terms && (
+            <p>
+              By registering, you agree to the{' '}
+              <Link to="/terms" target="_blank">
+                terms and conditions<span className="visually-hidden"> (opens in a new tab)</span>
+              </Link>{' '}
+              for your whole team.
+            </p>
+          )}
           <button type="submit" className="btn form-send" disabled={sending}>
             {sending ? 'Registering your team' : 'Register your team'}
           </button>
-          {price.amount !== null && <p>Next, you pay {money(price.amount)} by PayID to confirm your place.</p>}
+          {price.amount !== null && <p>Next, you pay {money(price.amount)} to confirm your place.</p>}
           <p className="field-hint">
             Player names, numbers and positions appear on the public team page. The captain&rsquo;s email and mobile only go to the
             organisers.

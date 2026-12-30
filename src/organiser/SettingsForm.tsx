@@ -2,16 +2,15 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Settings } from '../../shared/types'
 import type { Errors } from '../../shared/validation'
-import { TextInput } from '../components/TextInput'
+import { FieldError, TextInput } from '../components/TextInput'
 import { ApiError } from '../lib/api'
-import { ActionButton } from './ActionButton'
 import { useOrganiser } from './context'
 
 type Edits = Partial<Record<keyof Settings, string | boolean>>
 
 export function SettingsForm() {
   const { data, send } = useOrganiser()
-  const { settings, emailOn } = data
+  const { settings, mailbox } = data
   const [edits, setEdits] = useState<Edits>({})
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
@@ -55,9 +54,17 @@ export function SettingsForm() {
         </p>
       </div>
 
-      <Block title="Payment" note="Changing a price does not change what registered teams already owe.">
-        <TextInput {...field('payId')} label="PayID" hint="Captains see this as soon as they register. It is never on the public pages." />
-        <TextInput {...field('payIdName')} label="Account name" hint="Exactly as banks show it for your PayID, so captains can check before they pay." />
+      <Block
+        title="Payment"
+        note="Fill in a PayID, a bank account, or both. Captains see whatever you fill in as soon as they register. It is never on the public pages."
+      >
+        <TextInput {...field('payId')} label="PayID" />
+        <TextInput {...field('bsb')} label="BSB" inputMode="numeric" />
+        <TextInput {...field('accountNumber')} label="Account number" inputMode="numeric" />
+        <TextInput {...field('payIdName')} label="Account name" hint="Exactly as banks show it, so captains can check before they pay." />
+      </Block>
+
+      <Block title="Price" note="Changing a price does not change what registered teams already owe.">
         <TextInput {...field('earlyFee')} label="Early price, in dollars" inputMode="decimal" hint="Leave empty for one price all the way through." />
         <TextInput {...field('earlyUntil')} label="Last day of the early price" type="date" />
         <TextInput {...field('fee')} label="Price after that, in dollars" inputMode="decimal" />
@@ -87,15 +94,10 @@ export function SettingsForm() {
         <TextInput {...field('prizeWinner')} label="Prize for the winners, in dollars" inputMode="decimal" />
         <TextInput {...field('prizeRunnerUp')} label="Prize for the runners-up, in dollars" inputMode="decimal" />
         <TextInput {...field('prizeNote')} label="Note on the prizes" hint="Goes with the * beside each prize. Leave it empty and the * goes too." />
-        <div className="field-row wide">
-          <label htmlFor="info">About the day</label>
-          <textarea id="info" rows={5} value={String(edits.info ?? settings.info)} onChange={(event) => edit('info', event.target.value)} aria-describedby="info-hint" />
-          <p className="field-hint" id="info-hint">
-            Shows near the end of the home page, first paragraph larger. Good for food, parking, rules and what to bring. Leave an empty
-            line between paragraphs.
-          </p>
-          {errors.info && <p className="field-error">{errors.info}</p>}
-        </div>
+        <LongText {...field('info')} label="About the day" rows={5}>
+          Shows near the end of the home page, first paragraph larger. Good for food, parking and what to bring. Leave an empty line
+          between paragraphs.
+        </LongText>
       </Block>
 
       <Block title="Contact" note="Both show on the public site.">
@@ -103,20 +105,34 @@ export function SettingsForm() {
         <TextInput {...field('contactEmail')} label="Email" type="email" />
       </Block>
 
+      <Block title="Game rules">
+        <LongText {...field('rules')} label="Your rules" rows={10}>
+          On <Link to="/rules">their own page</Link>, behind the Game rules button. The page says “Coming soon” while this is empty. Start a line
+          with # for a heading, or with - for a dot point.
+        </LongText>
+      </Block>
+
+      <Block title="Terms and conditions">
+        <LongText {...field('terms')} label="Your terms" rows={14}>
+          On <Link to="/terms">their own page</Link>, linked at the bottom of every page and on the sign-up form. Leave this empty to take the
+          page away.
+        </LongText>
+      </Block>
+
       <Block
-        title="Email alerts"
+        title="Email"
         note={
-          emailOn
-            ? 'Email is on. You get a message for every new team, and captains get their payment details.'
-            : 'Email is off. To turn it on, set SMTP_USER and SMTP_PASS in Netlify. The README has the steps.'
+          mailbox
+            ? `Email is on, sent from ${mailbox.address}.`
+            : 'Email is off. Turn it on, and captains are emailed how to pay when they register, and that they are in when you mark them as paid.'
         }
       >
-        <TextInput {...field('alertEmails')} label="Send new teams to" hint="Separate several addresses with commas. Leave it empty to use the mailbox that sends them." />
-        {emailOn && (
-          <ActionButton className="btn line small" disabled={changed} onAct={() => send('POST', 'test-email', {}, 'Test sent. Check your inbox.')}>
-            Send a test
-          </ActionButton>
+        {mailbox && (
+          <TextInput {...field('alertEmails')} label="Send new teams to" hint={`Separate several addresses with commas. Leave it empty to use ${mailbox.address}.`} />
         )}
+        <Link to="/organiser/settings/email" className="btn line small">
+          {mailbox ? 'Test or turn off email' : 'Set up email'}
+        </Link>
       </Block>
 
       {changed && (
@@ -147,5 +163,36 @@ function Block({ title, note, children }: { title: string; note?: string; childr
       {note && <p className="settings-note">{note}</p>}
       <div className="settings-fields">{children}</div>
     </fieldset>
+  )
+}
+
+interface LongTextProps {
+  name: string
+  label: string
+  rows: number
+  value: string
+  onChange: (value: string) => void
+  error?: string
+  /** The hint under the box. */
+  children: ReactNode
+}
+
+function LongText({ name, label, rows, value, onChange, error, children }: LongTextProps) {
+  return (
+    <div className="field-row wide">
+      <label htmlFor={name}>{label}</label>
+      <textarea
+        id={name}
+        rows={rows}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${name}-hint ${name}-error` : `${name}-hint`}
+      />
+      <p className="field-hint" id={`${name}-hint`}>
+        {children}
+      </p>
+      <FieldError name={name} error={error} />
+    </div>
   )
 }

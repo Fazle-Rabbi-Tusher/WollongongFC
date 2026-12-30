@@ -110,13 +110,23 @@ export interface Settings {
   info: string
   contactEmail: string
   contactInstagram: string
+  /** On the Game rules page, which says "Coming soon" while this is empty. */
+  rules: string
+  /** Has its own page. Empty takes the page and every link to it away. */
+  terms: string
   payId: string
+  /** "123-456", or empty. Never set without the account number. */
+  bsb: string
+  /** Digits only. */
+  accountNumber: string
+  /** The name banks show, for the PayID and the bank account alike. */
   payIdName: string
   alertEmails: string
 }
 
 /** Only shown to a captain who has registered, or to organisers. */
-export type PrivateSetting = 'payId' | 'payIdName' | 'alertEmails'
+export type PaymentDetails = Pick<Settings, 'payId' | 'bsb' | 'accountNumber' | 'payIdName'>
+export type PrivateSetting = keyof PaymentDetails | 'alertEmails'
 export type PublicSettings = Omit<Settings, PrivateSetting>
 
 export interface PublicPlayer extends Player {
@@ -142,22 +152,33 @@ export interface PublicData {
 }
 
 /** What a captain sees on their private entry page. */
-export interface Entry {
+export interface Entry extends PaymentDetails {
   reference: string
   status: RegistrationStatus
   amountDue: number | null
   captain: Captain
   sheet: TeamSheet
-  payId: string
-  payIdName: string
   canEdit: boolean
-  emailOn: boolean
+  /** The captain has been sent the link to this page. */
+  emailed: boolean
 }
 
+/** What became of the emails about a team. A missing one was never sent. */
 export interface MailLog {
-  organisers: 'sent' | 'failed'
-  captain: 'sent' | 'failed'
+  /** The organisers' alert. */
+  organisers?: MailOutcome
+  /** How to pay, when the team registered. */
+  captain?: MailOutcome
+  /** The place is confirmed, when an organiser marked the team as paid. */
+  confirmed?: MailOutcome
   at: string
+}
+export type MailOutcome = 'sent' | 'failed'
+
+/** The Gmail account that sends the site's email, and the app password that opens it. */
+export interface Mailbox {
+  address: string
+  password: string
 }
 
 export interface OrganiserData {
@@ -165,5 +186,6 @@ export interface OrganiserData {
   teams: Registration[]
   matches: Match[]
   mail: Record<string, MailLog>
-  emailOn: boolean
+  /** Where email is sent from. Null while email is off. Its password never leaves the server. */
+  mailbox: { address: string; setInNetlify: boolean } | null
 }

@@ -7,6 +7,7 @@ import { useTitle } from '../lib/tournament'
 import { ActionButton } from './ActionButton'
 import { OrganiserProvider, useOrganiser } from './context'
 import { Draw } from './Draw'
+import { EmailSetup } from './EmailSetup'
 import { Matches } from './Matches'
 import { SettingsForm } from './SettingsForm'
 import { Teams } from './Teams'
@@ -50,6 +51,7 @@ function Area() {
           <Route path="draw" element={<Draw />} />
           <Route path="matches" element={<Matches />} />
           <Route path="settings" element={<SettingsForm />} />
+          <Route path="settings/email" element={<EmailSetup />} />
           <Route path="*" element={<Teams />} />
         </Routes>
       </main>

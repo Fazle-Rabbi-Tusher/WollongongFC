@@ -4,7 +4,9 @@ import { addMinutes, GROUP_NAMES, STAGE_NAMES } from '../shared/schedule'
 import { publicSettings, withDefaults } from '../shared/settings'
 import type {
   Entry,
+  Mailbox,
   MailLog,
+  MailOutcome,
   Match,
   OrganiserData,
   PublicData,
@@ -20,19 +22,23 @@ import {
   nameKey,
   readCaptain,
   readSheet,
+  validateMailbox,
   validateRegistration,
   validateSettings,
   type Errors,
 } from '../shared/validation'
 import { createSession, passwordMatches, sessionIsValid, sha256 } from './auth'
-import { captainMail, confirmedMail, organiserMail, testMail, type Mail, type Mailer } from './mail'
+import { captainMail, confirmedMail, mailProblem, organiserMail, testMail, type Mail, type Mailer } from './mail'
 import type { Store } from './store'
 
 export interface Deps {
   store: Store
   /** Unset means nobody can sign in to the organiser area. */
   password: string | undefined
+  /** A mailbox set in Netlify. It wins over one saved in the organiser area. */
   mailer: Mailer | null
+  /** Opens a mailbox saved in the organiser area. Without it, none can be saved. */
+  connect?: (mailbox: Mailbox) => Mailer
   now?: () => Date
   /** Clears the public page cache after a change. */
   purge?: () => Promise<void>
@@ -50,6 +56,8 @@ const MAX_BODY = 60_000
 /** Stops a script from filling the store. Far above any real tournament. */
 const MAX_STORED_TEAMS = 300
 const MAX_MATCHES = 300
+/** Holds the app password, so nothing read from here may ever go into an answer. */
+const MAILBOX = 'mailbox'
 
 class Refused extends Error {
   constructor(
@@ -87,7 +95,7 @@ const cookie = (request: Request) =>
 
 const REFERENCE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
-export function createApi({ store, password, mailer, now = () => new Date(), purge = async () => {} }: Deps) {
+export function createApi({ store, password, mailer: preset, connect, now = () => new Date(), purge = async () => {} }: Deps) {
   const readSettings = async () => withDefaults(await store.get<Partial<Settings>>('settings'))
   const readAll = async <T>(prefix: string) =>
     (await Promise.all((await store.list(prefix)).map((key) => store.get<T>(key)))).filter((item) => item !== null)
@@ -184,20 +192,71 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
     }
   }
 
-  async function sendRegistrationMail(team: Registration, settings: Settings, origin: string) {
-    if (!mailer) return
-    const outcome = await Promise.allSettled([
-      mailer.send(organiserMail(team, settings, origin, alertAddresses(settings)), settings.name),
-      mailer.send(captainMail(team, settings, origin), settings.name),
-    ])
-    for (const result of outcome) if (result.status === 'rejected') console.error('Email failed:', result.reason)
-    const [organisers, captain] = outcome.map((result) => (result.status === 'fulfilled' ? 'sent' : 'failed'))
-    const log: MailLog = { organisers: organisers!, captain: captain!, at: now().toISOString() }
-    await store.set(`mail/${team.id}`, log)
+  /* ---------- email ---------- */
+
+  /** Null while email is off. */
+  async function findMailer(): Promise<Mailer | null> {
+    if (preset || !connect) return preset
+    const saved = await store.get<Mailbox>(MAILBOX)
+    return saved && connect(saved)
   }
 
-  const alertAddresses = (settings: Settings) =>
-    settings.alertEmails ? settings.alertEmails.split(', ') : mailer ? [mailer.inbox] : []
+  const alertAddresses = (settings: Settings, mailer: Mailer) =>
+    settings.alertEmails ? settings.alertEmails.split(', ') : [mailer.inbox]
+
+  /** Returns what went wrong, or an empty string once the mail server has the email. */
+  async function deliver(mailer: Mailer, mail: Mail, settings: Settings): Promise<string> {
+    try {
+      await mailer.send(mail, settings.name)
+      return ''
+    } catch (error) {
+      console.error('Email failed:', error)
+      return mailProblem(error)
+    }
+  }
+
+  const outcome = (problem: string): MailOutcome => (problem ? 'failed' : 'sent')
+
+  async function logMail(id: string, outcomes: Omit<MailLog, 'at'>) {
+    const log: MailLog = { ...outcomes, at: now().toISOString() }
+    if (!(await store.create(`mail/${id}`, log))) await store.update<MailLog>(`mail/${id}`, (before) => ({ ...before, ...log }))
+  }
+
+  async function sendRegistrationMail(team: Registration, settings: Settings, origin: string) {
+    const mailer = await findMailer()
+    if (!mailer) return
+    const [organisers, captain] = await Promise.all([
+      deliver(mailer, organiserMail(team, settings, origin, alertAddresses(settings, mailer)), settings),
+      deliver(mailer, captainMail(team, settings, origin), settings),
+    ])
+    await logMail(team.id, { organisers: outcome(organisers), captain: outcome(captain) })
+  }
+
+  /** Tells the captain that their place is confirmed. Returns what went wrong, or null if there is no way to email them. */
+  async function sendConfirmation(team: Registration, settings: Settings, origin: string): Promise<string | null> {
+    const mailer = team.captain.email ? await findMailer() : null
+    if (!mailer) return null
+    const problem = await deliver(mailer, confirmedMail(team, settings, origin), settings)
+    await logMail(team.id, { confirmed: outcome(problem) })
+    return problem
+  }
+
+  async function sendTest(mailer: Mailer): Promise<{ to: string[]; problem: string }> {
+    const settings = await readSettings()
+    const to = alertAddresses(settings, mailer)
+    return { to, problem: await deliver(mailer, testMail(settings, to), settings) }
+  }
+
+  /** Saved only after a test has gone out through it, so a mistake never looks like working email. */
+  async function saveMailbox(request: Request): Promise<Response> {
+    if (preset || !connect) throw new Refused(409, 'Email cannot be set up here.')
+    const checked = validateMailbox(await readBody(request))
+    if (!checked.ok) throw new Refused(422, 'Some details need fixing.', checked.errors)
+    const { to, problem } = await sendTest(connect(checked.value))
+    if (problem) throw new Refused(502, 'Email is still off.', { password: problem })
+    await store.set(MAILBOX, checked.value)
+    return json({ to })
+  }
 
   /* ---------- a captain's own entry ---------- */
 
@@ -210,7 +269,8 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
   const canEdit = (team: Registration, settings: Settings) =>
     team.status !== 'withdrawn' && (!settings.date || sydneyDate(now()) < settings.date)
 
-  function entryView(team: Registration, settings: Settings): Entry {
+  async function entryView(team: Registration, settings: Settings): Promise<Entry> {
+    const log = await store.get<MailLog>(`mail/${team.id}`)
     return {
       reference: team.reference,
       status: team.status,
@@ -218,9 +278,11 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
       captain: team.captain,
       sheet: team.sheet,
       payId: settings.payId,
+      bsb: settings.bsb,
+      accountNumber: settings.accountNumber,
       payIdName: settings.payIdName,
       canEdit: canEdit(team, settings),
-      emailOn: mailer !== null,
+      emailed: log?.captain === 'sent',
     }
   }
 
@@ -239,7 +301,7 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
       updatedAt: now().toISOString(),
     }))
     call.waitUntil(purge())
-    return json(entryView(saved ?? team, settings))
+    return json(await entryView(saved ?? team, settings))
   }
 
   /* ---------- organisers ---------- */
@@ -269,14 +331,15 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
 
   async function organiserData(): Promise<OrganiserData> {
     const mailKeys = await store.list('mail/')
-    const [settings, teams, matches, logs] = await Promise.all([
+    const [settings, teams, matches, logs, mailer] = await Promise.all([
       readSettings(),
       readTeams(),
       readMatches(),
       Promise.all(mailKeys.map(async (key) => [key.slice(5), await store.get<MailLog>(key)] as const)),
+      findMailer(),
     ])
     const mail = Object.fromEntries(logs.filter((log): log is readonly [string, MailLog] => log[1] !== null))
-    return { settings, teams, matches, mail, emailOn: mailer !== null }
+    return { settings, teams, matches, mail, mailbox: mailer && { address: mailer.inbox, setInNetlify: preset !== null } }
   }
 
   /** Organisers can save a short squad, and leave out contact details. Captains cannot. */
@@ -310,7 +373,7 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
     return json(saved, 201)
   }
 
-  async function changeTeam(id: string, request: Request, call: Call): Promise<Response> {
+  async function changeTeam(id: string, request: Request): Promise<Response> {
     const [body, settings, teams, before] = await Promise.all([
       readBody(request),
       readSettings(),
@@ -338,18 +401,21 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
       updatedAt: now().toISOString(),
     }))
     if (!saved) throw new Refused(404, 'That team no longer exists.')
-    if (mailer && saved.captain.email && before.status === 'pending' && saved.status === 'confirmed') {
-      call.waitUntil(sendQuietly(confirmedMail(saved, settings, new URL(request.url).origin), settings))
-    }
-    return json(saved)
+    if (before.status !== 'pending' || saved.status !== 'confirmed') return json(saved)
+    // Waits for the email, so the organiser is told what really happened to it.
+    const problem = await sendConfirmation(saved, settings, new URL(request.url).origin)
+    return json(problem === null ? saved : { ...saved, emailed: outcome(problem) })
   }
 
-  const sendQuietly = async (mail: Mail, settings: Settings) => {
-    try {
-      await mailer?.send(mail, settings.name)
-    } catch (error) {
-      console.error('Email failed:', error)
-    }
+  /** For a confirmation that failed, or that was never sent because email was off at the time. */
+  async function emailCaptain(id: string, request: Request): Promise<Response> {
+    const [team, settings] = await Promise.all([store.get<Registration>(`teams/${id}`), readSettings()])
+    if (!team) throw new Refused(404, 'That team no longer exists.')
+    if (team.status !== 'confirmed') throw new Refused(409, 'Mark the team as paid first.')
+    const problem = await sendConfirmation(team, settings, new URL(request.url).origin)
+    if (problem === null) throw new Refused(409, team.captain.email ? 'Email is not set up yet.' : 'This captain has no email address.')
+    if (problem) throw new Refused(502, problem)
+    return json({ ok: true })
   }
 
   const readGroup = (value: unknown): string | null => {
@@ -469,23 +535,24 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
     return json(saved)
   }
 
-  async function organiser(request: Request, path: string[], call: Call): Promise<Response> {
+  async function organiser(request: Request, path: string[]): Promise<Response> {
     const secret = requirePassword()
     if (!(await sessionIsValid(cookie(request), secret, now()))) throw new Refused(401, 'Sign in to continue.')
-    const [area, id] = path
-    const route = `${request.method} ${area ?? ''}${id ? '/:id' : ''}`
+    const [area, id, action] = path
+    const route = `${request.method} ${area ?? ''}${id ? '/:id' : ''}${action ? `/${action}` : ''}`
     if (route === 'GET ') return json(await organiserData())
     if (route === 'POST logout') return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) })
     if (route === 'POST test-email') {
+      const mailer = await findMailer()
       if (!mailer) throw new Refused(409, 'Email is not set up yet.')
-      const settings = await readSettings()
-      const to = alertAddresses(settings)
-      try {
-        await mailer.send(testMail(settings, to), settings.name)
-      } catch (error) {
-        throw new Refused(502, `The mail server refused it: ${error instanceof Error ? error.message : 'unknown error'}`)
-      }
+      const { to, problem } = await sendTest(mailer)
+      if (problem) throw new Refused(502, problem)
       return json({ to })
+    }
+    if (route === 'PUT mailbox') return saveMailbox(request)
+    if (route === 'DELETE mailbox') {
+      await store.remove(MAILBOX)
+      return json({ ok: true })
     }
 
     if (id && !/^[0-9a-f-]{12,13}$/.test(id)) throw new Refused(404, 'Not found.')
@@ -494,7 +561,9 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
         case 'POST teams':
           return addTeam(request)
         case 'PATCH teams/:id':
-          return changeTeam(id!, request, call)
+          return changeTeam(id!, request)
+        case 'POST teams/:id/email':
+          return emailCaptain(id!, request)
         case 'DELETE teams/:id':
           await Promise.all([store.remove(`teams/${id}`), store.remove(`mail/${id}`)])
           return json({ ok: true })
@@ -529,11 +598,11 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
       if (route === 'POST register') return await register(request, call)
       if (route === 'GET entry') {
         const [team, settings] = await Promise.all([findEntry(path[0] ?? ''), readSettings()])
-        return json(entryView(team, settings))
+        return json(await entryView(team, settings))
       }
       if (route === 'PUT entry') return await saveEntry(request, path[0] ?? '', call)
       if (route === 'POST login') return await login(request)
-      if (area === 'organiser') return await organiser(request, path, call)
+      if (area === 'organiser') return await organiser(request, path)
       return json({ error: 'Not found.' }, 404)
     } catch (error) {
       if (error instanceof Refused) return json({ error: error.message, fields: error.fields }, error.status)

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { addDays, formatDate, formatTime, money } from '../../shared/format'
 import { FORMATIONS, STARTERS } from '../../shared/formations'
+import { waysToPay } from '../../shared/payment'
 import type { Captain, Entry as EntryData, TeamSheet } from '../../shared/types'
 import { nameKey, validateRegistration, type Errors } from '../../shared/validation'
 import { Field } from '../art/Field'
@@ -109,37 +110,66 @@ export function Entry() {
 }
 
 function Payment({ entry, link, fresh }: { entry: EntryData; link: string; fresh: boolean }) {
-  const { payId, payIdName, amountDue, reference, captain, emailOn } = entry
+  const { payId, bsb, accountNumber, payIdName, amountDue, reference, captain, emailed } = entry
+  const { byPayId, byBank } = waysToPay(entry)
+  // Bank apps can refuse a mobile number or a BSB with gaps in it.
+  const payIdRow = byPayId && <CopyRow label="PayID" value={payId} copy={payId.replace(/(\d)\s+(?=\d)/g, '$1')} />
+  const bankRows = byBank && (
+    <>
+      <CopyRow label="BSB" value={bsb} copy={bsb.replace('-', '')} />
+      <CopyRow label="Account number" value={accountNumber} copy={accountNumber} />
+    </>
+  )
+  const eitherWay = (
+    <>
+      {(byPayId || byBank) && payIdName && <CopyRow label="Account name" value={payIdName} copy={byBank ? payIdName : undefined} />}
+      <CopyRow label="Reference" value={reference} copy={reference} />
+    </>
+  )
   return (
     <section className="payment" aria-labelledby="payment-title">
       <h2 id="payment-title" className="subtitle">
-        {payId ? 'Pay by PayID' : 'How to pay'}
+        {byPayId === byBank ? 'How to pay' : byPayId ? 'Pay by PayID' : 'Pay by bank transfer'}
       </h2>
       {amountDue !== null && <p className="payment-amount">{money(amountDue)}</p>}
-      <dl>
-        {payId && (
-          // Bank apps can refuse a mobile number with spaces in it.
-          <CopyRow label="PayID" value={payId} copy={payId.replace(/(?<=\d)\s+(?=\d)/g, '')} />
-        )}
-        {payId && payIdName && <CopyRow label="Account name" value={payIdName} />}
-        <CopyRow label="Reference" value={reference} copy={reference} />
-      </dl>
-      {payId ? (
+      {byPayId && byBank ? (
+        <>
+          <dl>{payIdRow}</dl>
+          <h3>Or by bank transfer</h3>
+          <dl>{bankRows}</dl>
+          <h3>Either way</h3>
+          <dl>{eitherWay}</dl>
+        </>
+      ) : (
+        <dl>
+          {payIdRow}
+          {bankRows}
+          {eitherWay}
+        </dl>
+      )}
+      {byPayId || byBank ? (
         <p>
-          Choose to pay a PayID in your banking app.{' '}
+          {byPayId && byBank
+            ? 'In your banking app, pay the PayID or the bank account, not both. '
+            : byPayId
+              ? 'Choose to pay a PayID in your banking app. '
+              : 'Pay from your banking app. '}
           {payIdName && `Before you send, check that your bank shows the name ${payIdName}. `}
           Add the reference so the organisers can match your payment.
         </p>
       ) : (
-        <p>The PayID will appear here soon. Come back to this page, or wait for the organisers to contact you.</p>
+        <p>The payment details will appear here soon. Come back to this page, or wait for the organisers to contact you.</p>
       )}
-      <p>Your place is confirmed when the payment arrives. This page will say so.</p>
+      <p>
+        Your place is confirmed when the payment arrives{byBank && ', which can take a day or two by bank transfer'}. This page will
+        say so.
+      </p>
       {fresh && captain.mobile && captain.email && (
         <p>
           The organisers will use {captain.mobile} and {captain.email} to reach you.
         </p>
       )}
-      <KeepLink link={link} emailOn={emailOn} />
+      <KeepLink link={link} emailed={emailed} />
       <p className="field-hint">
         <Contact lead="Something wrong? You can" />
       </p>
@@ -147,11 +177,11 @@ function Payment({ entry, link, fresh }: { entry: EntryData; link: string; fresh
   )
 }
 
-function KeepLink({ link, emailOn }: { link: string; emailOn: boolean }) {
+function KeepLink({ link, emailed }: { link: string; emailed: boolean }) {
   return (
     <div className="keep">
       <p>
-        <strong>Keep the link to this page.</strong> It is how you get back to your entry.{emailOn && ' We have emailed it to you too.'}
+        <strong>Keep the link to this page.</strong> It is how you get back to your entry.{emailed && ' We have emailed it to you too.'}
       </p>
       <CopyButton link label="Copy link" text={`${server.origin}/entry/${link}`} />
     </div>

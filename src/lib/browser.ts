@@ -25,6 +25,18 @@ export const ownEntry = {
   clear: () => attempt(() => localStorage.removeItem('wfc:entry')),
 }
 
+/** Opens the phone's own share menu. Returns false where there is none, so the link can be copied instead. */
+export async function shareLink(url: string): Promise<boolean> {
+  if (!('share' in navigator)) return false
+  try {
+    await navigator.share({ title: document.title, url })
+    return true
+  } catch (error) {
+    // Closing the menu without choosing anything, or tapping twice, is not a failure.
+    return error instanceof DOMException && ['AbortError', 'InvalidStateError'].includes(error.name)
+  }
+}
+
 /** Copies text, including inside app browsers that lack the newer clipboard. */
 export async function copyText(text: string): Promise<boolean> {
   try {

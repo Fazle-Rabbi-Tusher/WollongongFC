@@ -6,7 +6,7 @@ import { useTournament } from '../lib/tournament'
 interface Organiser {
   data: OrganiserData
   /** Sends a change, then refreshes. Reports a failure and rethrows it, so forms stay open. */
-  send: <T>(method: string, path: string, body?: unknown, done?: string) => Promise<T>
+  send: <T>(method: string, path: string, body?: unknown, done?: string | ((answer: T) => string)) => Promise<T>
 }
 
 const Context = createContext<Organiser | null>(null)
@@ -76,12 +76,12 @@ export function OrganiserProvider({ signIn, children }: Props) {
     () =>
       data && {
         data,
-        send: async <T,>(method: string, path: string, body?: unknown, done?: string) => {
+        send: async <T,>(method: string, path: string, body?: unknown, done?: string | ((answer: T) => string)) => {
           try {
             const answer = await api<T>(method, `organiser/${path}`, body)
             await load()
             void reloadSite()
-            if (done) say(done)
+            if (done) say(typeof done === 'string' ? done : done(answer))
             return answer
           } catch (error) {
             if (error instanceof ApiError && error.status === 401) await load()

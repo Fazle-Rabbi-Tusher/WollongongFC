@@ -62,6 +62,8 @@ async function startCup(stage: Stage, saved?: Saved) {
       ).json()
     await call('PUT', 'organiser/settings', {
       payId: 'payid@example.com',
+      bsb: '000-000',
+      accountNumber: '12345678',
       payIdName: 'Sample Organisers',
       contactEmail: 'organisers@example.com',
     })
@@ -72,7 +74,7 @@ async function startCup(stage: Stage, saved?: Saved) {
 }
 
 /** "/teams/ab12" is "#teams-ab12" in the address, so Back works and a view can be linked to. */
-const VIEWS = ['', 'table', 'fixtures', 'teams', 'register', 'organiser']
+const VIEWS = ['', 'table', 'fixtures', 'teams', 'register', 'rules', 'terms', 'organiser']
 const toHash = (path: string) => path.slice(1).replace('/', '-')
 function fromHash() {
   const [view = '', ...rest] = location.hash.slice(1).split('-')
@@ -99,7 +101,7 @@ function Preview({ cups, kept, hot }: PreviewProps) {
     // The page a preview is shown in cannot save files.
     HTMLAnchorElement.prototype.click = () => setNote('The spreadsheet downloads on the real site.')
     const onClick = ({ target }: MouseEvent) => {
-      if (/link/i.test((target as Element).closest('.copy')?.textContent ?? '')) {
+      if (/link|share/i.test((target as Element).closest('.copy')?.textContent ?? '')) {
         setNote(`On the real site, the link has your own address in place of ${new URL(server.origin).host}.`)
       }
     }
@@ -155,6 +157,17 @@ function Bar({ stage, onStage, onPath }: BarProps) {
     addEventListener('hashchange', follow)
     return () => removeEventListener('hashchange', follow)
   }, [navigate, pathname])
+  useEffect(() => {
+    // A new tab would open outside the preview.
+    const stay = (event: MouseEvent) => {
+      const path = (event.target as Element).closest('a[target="_blank"]')?.getAttribute('href')
+      if (!path?.startsWith('/')) return
+      event.preventDefault()
+      void navigate(path)
+    }
+    document.addEventListener('click', stay)
+    return () => document.removeEventListener('click', stay)
+  }, [navigate])
 
   return (
     <aside className="demo-bar" aria-label="Preview">

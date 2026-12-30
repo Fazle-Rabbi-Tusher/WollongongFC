@@ -1,6 +1,7 @@
 import { isFormation, STARTERS } from './formations'
 import { isDate, isTime } from './format'
-import type { Captain, Kit, KitPattern, KnockoutSize, Line, Player, Settings, Substitute, TeamSheet } from './types'
+import { bankAccount } from './payment'
+import type { Captain, Kit, KitPattern, KnockoutSize, Line, Mailbox, Player, Settings, Substitute, TeamSheet } from './types'
 
 /** Field path to message, for example { "starters.2.number": "..." }. */
 export type Errors = Record<string, string>
@@ -162,6 +163,21 @@ export function validateSettings(input: unknown, current: Settings): Result<Sett
     else if (length(value) > max) errors[key] = `Keep this under ${max + 1} characters.`
     ;(next[key] as string) = value
   }
+  /** Keeps line breaks, unlike the single-line fields. */
+  const paragraphs = (key: keyof Settings, max: number) => {
+    if (!(key in raw)) return
+    const given = raw[key]
+    const value = typeof given === 'string' ? given.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n]/gu, '').trim() : ''
+    if (length(value) > max) errors[key] = `Keep this under ${max.toLocaleString('en-AU')} characters.`
+    ;(next[key] as string) = value
+  }
+  /** Banks print these in groups, and people paste the gaps. */
+  const digits = (key: keyof Settings, wanted: RegExp, problem: string) => {
+    if (!(key in raw)) return
+    const value = clean(raw[key]).replace(/[\s\p{Pd}]/gu, '')
+    if (value && !wanted.test(value)) errors[key] = problem
+    ;(next[key] as string) = value
+  }
   const whole = (key: keyof Settings, min: number, max: number) => {
     if (!(key in raw)) return
     const value = Number(raw[key])
@@ -210,7 +226,13 @@ export function validateSettings(input: unknown, current: Settings): Result<Sett
   whole('groups', 1, 8)
   text('contactInstagram', 300)
   text('payId', 120)
+  if ('payId' in raw && bankAccount(next.payId)) errors.payId = 'This is a bank account. Use the BSB and account number boxes for it.'
   text('payIdName', 80)
+  digits('bsb', /^\d{6}$/, 'A BSB is 6 digits, like 123-456.')
+  digits('accountNumber', /^\d{4,10}$/, 'Use only the account number, 4 to 10 digits.')
+  next.bsb = next.bsb.replace(/^(\d{3})(\d{3})$/, '$1-$2')
+  if (next.bsb && !next.accountNumber) errors.accountNumber ??= 'Add the account number that goes with the BSB.'
+  if (next.accountNumber && !next.bsb) errors.bsb ??= 'Add the BSB that goes with the account number.'
   if ('knockout' in raw) {
     const size = Number(raw.knockout)
     if (KNOCKOUT_SIZES.includes(size as KnockoutSize)) next.knockout = size as KnockoutSize
@@ -219,12 +241,9 @@ export function validateSettings(input: unknown, current: Settings): Result<Sett
   // Every group winner needs a place in the knockouts.
   if (next.knockout && next.knockout < next.groups) next.knockout = next.groups > 4 ? 8 : 4
   if ('registrationOpen' in raw) next.registrationOpen = raw.registrationOpen === true
-  if ('info' in raw) {
-    // Keeps line breaks, unlike the single-line fields.
-    const info = typeof raw.info === 'string' ? raw.info.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n]/gu, '').trim() : ''
-    if (length(info) > 4000) errors.info = 'Keep this under 4,000 characters.'
-    next.info = info
-  }
+  paragraphs('info', 4000)
+  paragraphs('rules', 20_000)
+  paragraphs('terms', 20_000)
   if ('contactEmail' in raw) {
     const email = clean(raw.contactEmail)
     if (email && !isEmail(email)) errors.contactEmail = 'Check this email address.'
@@ -245,4 +264,18 @@ export function validateSettings(input: unknown, current: Settings): Result<Sett
   if (next.earlyFee !== null && !next.earlyUntil) errors.earlyUntil ??= 'Choose the last day of the early price.'
 
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: next }
+}
+
+/** Checked on the organiser's own phone first, so a real Gmail password typed by mistake is never sent. */
+export function validateMailbox(input: unknown): Result<Mailbox> {
+  const raw = object(input)
+  const errors: Errors = {}
+  const address = clean(raw.address)
+  if (!isEmail(address)) errors.address = address ? 'Check this address, for example cup@gmail.com.' : 'Enter the Gmail address.'
+  // Google shows the 16 letters in groups of four, and people paste the gaps.
+  const password = clean(raw.password).replace(/\s/g, '')
+  if (!/^[a-z]{16}$/i.test(password)) {
+    errors.password = password ? 'An app password is 16 letters. Your normal Gmail password does not work here.' : 'Enter the app password.'
+  }
+  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: { address, password } }
 }

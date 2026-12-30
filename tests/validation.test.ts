@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { bankAccount } from '../shared/payment'
 import { DEFAULT_SETTINGS } from '../shared/settings'
+import { readText } from '../shared/text'
 import { tidyMobile, validateRegistration, validateSettings } from '../shared/validation'
 import { entry, players } from './fixtures'
 
@@ -113,5 +115,62 @@ describe('settings checks', () => {
       const result = validateSettings({ contactInstagram }, DEFAULT_SETTINGS)
       expect(result.ok && result.value.contactInstagram).toBe('example.cup')
     }
+  })
+
+  it('tidies a BSB and account number, and needs both', () => {
+    const check = (input: object) => {
+      const result = validateSettings(input, DEFAULT_SETTINGS)
+      return result.ok ? [result.value.bsb, result.value.accountNumber] : result.errors
+    }
+    for (const bsb of ['000000', '000-000', ' 000 000 ', '000\u2013000']) {
+      expect(check({ bsb, accountNumber: '12-3456 789' })).toEqual(['000-000', '123456789'])
+    }
+    expect(check({ bsb: '', accountNumber: '' })).toEqual(['', ''])
+    expect(check({ bsb: '000-000' })).toEqual({ accountNumber: 'Add the account number that goes with the BSB.' })
+    expect(check({ accountNumber: '12345678' })).toEqual({ bsb: 'Add the BSB that goes with the account number.' })
+    expect(check({ bsb: '00-000', accountNumber: '12345678' })).toEqual({ bsb: 'A BSB is 6 digits, like 123-456.' })
+    expect(check({ bsb: '000-000', accountNumber: 'cup@example.com' })).toEqual({ accountNumber: 'Use only the account number, 4 to 10 digits.' })
+  })
+
+  it('tells a bank account from a PayID', () => {
+    for (const text of ['BSB: 000000 ac: 123456789', 'bsb 000-000 account 123 456 789', 'BSB:000 000, Acc No. 123456789', 'BSB 000\u2013000 A/C 1234-56789', 'BSB000000 123456789']) {
+      expect(bankAccount(text)).toEqual({ bsb: '000-000', accountNumber: '123456789' })
+      expect(validateSettings({ payId: text }, DEFAULT_SETTINGS)).toMatchObject({ ok: false, errors: { payId: expect.stringContaining('bank account') } })
+    }
+    for (const text of ['', 'cup@example.com', 'bsb000000@example.com', '0491 570 006', '+61 491 570 006', '12 345 678 901', 'BSB: 00000 ac: 1234', 'BSB 000000', 'BSB 000000 ac 123456789 or cup@example.com']) {
+      expect(bankAccount(text)).toBeNull()
+      expect(validateSettings({ payId: text }, DEFAULT_SETTINGS).ok).toBe(true)
+    }
+  })
+
+  it('keeps the line breaks in the terms', () => {
+    const result = validateSettings({ terms: ' Paying\r\nPay first.\r\n\r\nPlay\u0007ing\r\nHave fun. ' }, DEFAULT_SETTINGS)
+    expect(result.ok && result.value.terms).toBe('Paying\nPay first.\n\nPlaying\nHave fun.')
+    expect(validateSettings({ terms: 'x'.repeat(20_001) }, DEFAULT_SETTINGS)).toEqual({ ok: false, errors: { terms: 'Keep this under 20,000 characters.' } })
+  })
+})
+
+describe('longer texts', () => {
+  it('reads headings, dot points and numbered lines', () => {
+    expect(readText('Welcome.\n\n# On the field\n- Seven a side\n• Rolling subs\n\n1. Win the toss\n2) Kick off\nHave fun!\n3. Shake hands\n#Fouls')).toEqual([
+      { text: 'Welcome.' },
+      { heading: 'On the field' },
+      { items: ['Seven a side', 'Rolling subs'], start: null },
+      { items: ['Win the toss', 'Kick off'], start: 1 },
+      { text: 'Have fun!' },
+      { items: ['Shake hands'], start: 3 },
+      { heading: 'Fouls' },
+    ])
+    expect(readText('  \n\n ')).toEqual([])
+  })
+
+  it('leaves ordinary lines alone', () => {
+    for (const text of ['7-a-side, 10 players a squad', '-5 degrees', '2027 is the first year', '10am kick-off']) expect(readText(text)).toEqual([{ text }])
+  })
+
+  it('starts with terms to check, and no rules', () => {
+    const headings = readText(DEFAULT_SETTINGS.terms).flatMap((part) => ('heading' in part ? [part.heading] : []))
+    expect(headings).toEqual(['Registering', 'Paying', 'If your plans change', 'If our plans change', 'On the day', 'Prizes', 'Your details', 'This website'])
+    expect(DEFAULT_SETTINGS.rules).toBe('')
   })
 })

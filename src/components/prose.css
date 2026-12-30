@@ -1,0 +1,38 @@
+.prose {
+  display: grid;
+  gap: 14px;
+  max-width: 68ch;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.prose h2 {
+  margin: 20px 0 -8px;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.prose h2:first-child {
+  margin-top: 0;
+}
+.prose ul,
+.prose ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 26px;
+  list-style: disc;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li::marker {
+  font-weight: 700;
+}
+/* How to ask about any of it. Empty until the organisers add a contact. */
+.prose-contact {
+  margin-top: 34px;
+}
+.prose-contact:empty {
+  display: none;
+}
+.coming-soon {
+  margin-top: 18px;
+}

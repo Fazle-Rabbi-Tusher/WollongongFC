@@ -81,7 +81,14 @@ function Hero() {
 /** The sign-up button with today's price, or why it is not there. */
 function EntryOffer() {
   const { settings, matches, price, open, canRegister } = useTournament()
-  const copy = <CopyButton link label="Copy link" text={`${server.origin}/`} className="btn line" />
+  const more = (
+    <>
+      <Link to="/rules" className="btn line">
+        Game rules
+      </Link>
+      <CopyButton share label="Share" text={`${server.origin}/`} className="btn line" />
+    </>
+  )
   if (!canRegister) {
     return (
       <>
@@ -91,7 +98,7 @@ function EntryOffer() {
               Fixtures and results
             </Link>
           )}
-          {copy}
+          {more}
         </div>
         <p className="offer">{open === 0 ? `All ${settings.maxTeams} places are taken.` : 'Registration is closed.'}</p>
       </>
@@ -103,7 +110,7 @@ function EntryOffer() {
         <Link to="/register" className="btn hero-cta">
           Register your team
         </Link>
-        {copy}
+        {more}
       </div>
       {price.amount !== null && (
         <p className="offer">
@@ -250,10 +257,10 @@ function PickYourSeven() {
               </p>
             </li>
             <li>
-              <h3>Pay by PayID</h3>
+              <h3>Pay the entry fee</h3>
               <p>
                 {price.amount !== null && `${money(price.amount)} per team right now. `}
-                The details appear as soon as you register.
+                You see how to pay as soon as you register.
               </p>
             </li>
             <li>
