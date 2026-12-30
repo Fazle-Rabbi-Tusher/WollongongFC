@@ -45,6 +45,7 @@ Good to know:
 - A team that has registered holds a place, shown publicly as "Place held". Its name stays hidden until you mark it as paid.
 - The price is fixed when a team registers. Changing prices later does not change what registered teams owe.
 - If a captain's email does not go through, their team says so on the Teams tab, and you can send it again from there.
+- Some email apps put the site's emails in spam. Captains are told to look there as soon as they register. Ask anyone who finds one there to mark it as not spam.
 - Captains can edit their team sheet until the day before the event.
 - Naming scorers is optional and can wait until after full time. The score and the table never depend on it.
 - Goals stay with a player when you correct their name on the Teams tab. Put a different name there and that player starts from zero.
@@ -83,4 +84,4 @@ Only the live site uses the real storage. Netlify previews and local runs have t
 
 ## Credits
 
-Type is [Archivo](https://github.com/Omnibus-Type/Archivo) under the SIL Open Font License, cut down to the characters the site needs. Rarer accented letters are in files of their own, which a browser only fetches for a name that has them. See `src/fonts/OFL.txt`. The crest was redrawn from the event poster.
+Type is [Archivo](https://github.com/Omnibus-Type/Archivo) under the SIL Open Font License, cut down to the characters the site needs. Rarer accented letters are in files of their own, which a browser only fetches for a name that has them. See `src/fonts/OFL.txt`. The crest was redrawn from the event poster. The Instagram logo is from [Simple Icons](https://github.com/simple-icons/simple-icons).

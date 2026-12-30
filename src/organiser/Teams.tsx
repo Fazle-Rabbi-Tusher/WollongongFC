@@ -185,6 +185,8 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
     })
   const mail = data.mail[team.id]
   const lost = lostEmail(status, mail)
+  const told =
+    status === 'confirmed' && mail?.confirmed === 'sent' ? 'that they are in' : status === 'pending' && mail?.captain === 'sent' ? 'how to pay' : ''
   const canEmail = status === 'confirmed' && data.mailbox !== null && captain.email !== '' && mail?.confirmed !== 'sent'
   const text = canPay(data.settings) ? paymentText(team, data.settings) : ''
   const inMatches = data.matches.some((match) => match.home.teamId === team.id || match.away.teamId === team.id)
@@ -227,7 +229,7 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
             <p>
               Registered {registeredAt(team.createdAt)}.{' '}
               {status === 'confirmed' && team.confirmedAt && `Marked as paid ${registeredAt(team.confirmedAt)}.`}
-              {status === 'confirmed' && mail?.confirmed === 'sent' && ' We emailed the captain.'}
+              {told && ` We emailed the captain ${told}. If they cannot find it, ask them to look in spam.`}
             </p>
             {status === 'pending' && text && (
               <p className="team-links">

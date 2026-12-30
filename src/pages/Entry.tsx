@@ -128,6 +128,7 @@ function Payment({ entry, link, fresh }: { entry: EntryData; link: string; fresh
   )
   return (
     <section className="payment" aria-labelledby="payment-title">
+      {fresh && emailed && <SpamWarning address={captain.email} />}
       <h2 id="payment-title" className="subtitle">
         {byPayId === byBank ? 'How to pay' : byPayId ? 'Pay by PayID' : 'Pay by bank transfer'}
       </h2>
@@ -169,7 +170,7 @@ function Payment({ entry, link, fresh }: { entry: EntryData; link: string; fresh
           The organisers will use {captain.mobile} and {captain.email} to reach you.
         </p>
       )}
-      <KeepLink link={link} emailed={emailed} />
+      <KeepLink link={link} emailed={emailed && !fresh} />
       <p className="field-hint">
         <Contact lead="Something wrong? You can" />
       </p>
@@ -177,11 +178,28 @@ function Payment({ entry, link, fresh }: { entry: EntryData; link: string; fresh
   )
 }
 
+/** For a captain who has just registered, before they go looking for the email. */
+function SpamWarning({ address }: { address: string }) {
+  return (
+    <div className="spam-warning">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2.5 5h19v14h-19z" />
+        <path d="m3 5.5 9 7.5 9-7.5" />
+      </svg>
+      <p>
+        <strong>Check your spam folder too.</strong> We are emailing these details to {address}, and some email apps put us in spam. If
+        yours does, mark the email as not spam so you get the next one.
+      </p>
+    </div>
+  )
+}
+
 function KeepLink({ link, emailed }: { link: string; emailed: boolean }) {
   return (
     <div className="keep">
       <p>
-        <strong>Keep the link to this page.</strong> It is how you get back to your entry.{emailed && ' We have emailed it to you too.'}
+        <strong>Keep the link to this page.</strong> It is how you get back to your entry.
+        {emailed && ' We have emailed it to you too. If you cannot find the email, look in your spam folder.'}
       </p>
       <CopyButton link label="Copy link" text={`${server.origin}/entry/${link}`} />
     </div>

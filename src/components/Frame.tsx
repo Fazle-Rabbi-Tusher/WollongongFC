@@ -6,6 +6,7 @@ import { server } from '../lib/api'
 import { ownEntry } from '../lib/browser'
 import { useTournament } from '../lib/tournament'
 import { CopyButton } from './CopyButton'
+import { InstagramLink } from './InstagramLink'
 import './frame.css'
 
 /** The menu on every public page. It stays in view, on phones without its first row. */
@@ -95,7 +96,7 @@ export function Footer() {
         <ul className="footer-links">
           {contactInstagram && (
             <li>
-              <a href={`https://www.instagram.com/${contactInstagram}/`}>Instagram @{contactInstagram}</a>
+              <InstagramLink handle={contactInstagram} named />
             </li>
           )}
           {contactEmail && (

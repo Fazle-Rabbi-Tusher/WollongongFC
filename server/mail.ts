@@ -33,6 +33,7 @@ const escape = (value: string) =>
 const INK = '#14160f'
 const GREEN = '#2f7a1c'
 const BLUE = '#3553c4'
+const PAPER = '#e9ece5'
 
 type Row = [label: string, value: string, href?: string]
 
@@ -48,12 +49,15 @@ const rowsHtml = (rows: Row[]) =>
 
 const rowsText = (rows: Row[]) => rows.map(([label, value]) => `${label}: ${value}`).join('\n')
 
+/** Spam filters take white text for hidden text unless its background is spelled out like this, never as plain `background`. */
+const on = (colour: string) => `background-color:${colour}`
+
 const page = (settings: Settings, title: string, body: string) =>
-  `<!doctype html><html lang="en"><body style="margin:0;background:#e9ece5;font-family:Arial,Helvetica,sans-serif;color:${INK}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff"><tr><td style="background:${GREEN};color:#ffffff;padding:18px 28px;font-size:15px;font-weight:bold">${escape(settings.name)}</td></tr><tr><td style="padding:28px;font-size:16px;line-height:1.5"><h1 style="font-size:26px;line-height:1.15;margin:0 0 12px">${escape(title)}</h1>${body}</td></tr></table></td></tr></table></body></html>`
+  `<!doctype html><html lang="en"><body bgcolor="${PAPER}" style="margin:0;${on(PAPER)};font-family:Arial,Helvetica,sans-serif;color:${INK}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:560px;${on('#ffffff')}"><tr><td bgcolor="${GREEN}" style="${on(GREEN)};color:#ffffff;padding:18px 28px;font-size:15px;font-weight:bold">${escape(settings.name)}</td></tr><tr><td style="padding:28px;font-size:16px;line-height:1.5"><h1 style="font-size:26px;line-height:1.15;margin:0 0 12px">${escape(title)}</h1>${body}</td></tr></table></td></tr></table></body></html>`
 
 const paragraph = (text: string) => `<p style="margin:0 0 12px">${escape(text)}</p>`
 const button = (label: string, href: string) =>
-  `<p style="margin:20px 0 0"><a href="${escape(href)}" style="display:inline-block;background:${INK};color:#ffffff;text-decoration:none;font-weight:bold;padding:13px 20px">${escape(label)}</a></p>`
+  `<p style="margin:20px 0 0"><a href="${escape(href)}" style="display:inline-block;${on(INK)};color:#ffffff;text-decoration:none;font-weight:bold;padding:13px 20px">${escape(label)}</a></p>`
 
 const when = (settings: Settings) =>
   [formatDate(settings.date), formatTimeRange(settings.startTime, settings.endTime), settings.venue].filter(Boolean).join(', ')
@@ -134,7 +138,8 @@ export function captainMail(team: Registration, settings: Settings, origin: stri
   const event = when(settings)
   return {
     to: [team.captain.email],
-    subject: amount && ready ? `${name}: pay ${amount} to confirm your place` : `${name} is registered`,
+    // No mention of money here. From a new sender, filters and people both take that for a scam.
+    subject: `${name} is registered for the ${settings.name}`,
     text: `${intro}\n\n${rowsText(rows)}\n\n${check}\n\nPayment details and your team sheet: ${link}\n\n${event}`,
     html: page(
       settings,

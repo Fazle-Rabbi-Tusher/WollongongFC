@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApi } from '../server/api'
 import type { Mail, Mailer } from '../server/mail'
 import { memoryStore, type Store } from '../server/store'
@@ -113,7 +113,7 @@ describe('registering a team', () => {
     await call('PUT', '/api/organiser/settings', { bsb: '000 000', accountNumber: '1234 5678', payIdName: 'WFC Organisers' })
     expect(await view()).toMatchObject({ payId: '', bsb: '000-000', accountNumber: '12345678', payIdName: 'WFC Organisers' })
     await register('Bank Only')
-    expect(sent[3]!.subject).toBe('Bank Only: pay $300 to confirm your place')
+    expect(sent[3]!.subject).toBe('Bank Only is registered for the Wollongong Football Cup')
     expect(sent[3]!.text).toContain('BSB: 000-000\nAccount number: 12345678\nAccount name: WFC Organisers\nAmount: $300')
     expect(sent[3]!.text).not.toMatch(/PayID|not both/)
 
@@ -139,7 +139,7 @@ describe('registering a team', () => {
     expect(alert!.text).toContain('0412 345 678')
     expect(alert!.text).toContain('Goalkeeper: Ana Ruiz (1)')
     expect(alert!.text).toContain('Substitute, midfielder: Hana Lee')
-    expect(receipt).toMatchObject({ to: ['ana@example.com'], subject: 'Coastal Kings: pay $300 to confirm your place' })
+    expect(receipt).toMatchObject({ to: ['ana@example.com'], subject: 'Coastal Kings is registered for the Wollongong Football Cup' })
     expect(receipt!.text).toContain('PayID: cup@example.com')
     expect(receipt!.text).toContain(`https://cup.example/entry/${key}`)
   })
@@ -151,6 +151,45 @@ describe('registering a team', () => {
     const { teams, mail } = await organiser()
     expect(teams).toHaveLength(1)
     expect(mail[teams[0]!.id]).toMatchObject({ organisers: 'failed', captain: 'failed' })
+  })
+
+  it('tells the captain about the email from the first moment, but not for ever if it never goes', async () => {
+    let release = () => {}
+    const held = new Promise<void>((done) => (release = done))
+    const real = mailerFor('inbox@example.com')
+    const send = vi.fn(async (...args: Parameters<Mailer['send']>) => {
+      await held
+      await real.send(...args)
+    })
+    mailer = { ...real, send }
+    const input = form()
+    const registering = call('POST', '/api/register', input)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+
+    const emailed = async () => (await call<Entry>('GET', `/api/entry/${input.key}`)).data.emailed
+    expect([await emailed(), sent.length]).toEqual([true, 0])
+    clock = new Date(EARLY.getTime() + 121_000)
+    expect(await emailed()).toBe(false)
+    await signIn()
+    expect(Object.values((await organiser()).mail)).toEqual([expect.objectContaining({ organisers: 'failed', captain: 'failed' })])
+
+    release()
+    await registering
+    expect([await emailed(), sent.length]).toEqual([true, 2])
+  })
+
+  it('does not mention an email while email is off', async () => {
+    mailer = null
+    const key = await register()
+    expect((await call<Entry>('GET', `/api/entry/${key}`)).data.emailed).toBe(false)
+  })
+
+  it('sends emails that spam filters can read, with no white text that looks hidden', async () => {
+    await register()
+    for (const { html } of sent) {
+      expect(html).not.toMatch(/[;"]background:/)
+      for (const [style] of html.matchAll(/style="[^"]*[;"]color:#ffffff[^"]*"/g)) expect(style).toContain('background-color:')
+    }
   })
 
   it('escapes anything typed into the form before it reaches an email', async () => {

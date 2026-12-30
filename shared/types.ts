@@ -196,7 +196,7 @@ export interface Entry extends PaymentDetails {
   captain: Captain
   sheet: TeamSheet
   canEdit: boolean
-  /** The captain has been sent the link to this page. */
+  /** The captain has been sent the link to this page, or is about to be. */
   emailed: boolean
 }
 
@@ -205,7 +205,7 @@ export interface MailLog {
   /** The organisers' alert. */
   organisers?: MailOutcome
   /** How to pay, when the team registered. */
-  captain?: MailOutcome
+  captain?: MailOutcome | 'sending'
   /** The place is confirmed, when an organiser marked the team as paid. */
   confirmed?: MailOutcome
   at: string

@@ -60,6 +60,27 @@
 .payment > p {
   max-width: 62ch;
 }
+.spam-warning {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 16px 18px;
+  background: var(--blue);
+  color: var(--white);
+}
+.spam-warning svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.spam-warning p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .keep {
   display: flex;
   flex-wrap: wrap;

@@ -1,4 +1,5 @@
 import { useTournament } from '../lib/tournament'
+import { InstagramLink } from './InstagramLink'
 
 /** "To ask about a late place, email x or message @y on Instagram." Empty until a contact is set. */
 export function Contact({ lead }: { lead: string }) {
@@ -15,7 +16,7 @@ export function Contact({ lead }: { lead: string }) {
       {contactEmail && contactInstagram && ' or '}
       {contactInstagram && (
         <>
-          message <a href={`https://www.instagram.com/${contactInstagram}/`}>@{contactInstagram}</a> on Instagram
+          message <InstagramLink handle={contactInstagram} /> on Instagram
         </>
       )}
       .

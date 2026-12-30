@@ -138,7 +138,7 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
     const already = await store.get<Registration>(`teams/${id}`)
     if (already) return json({ key: already.key }, 200)
 
-    const [settings, teams] = await Promise.all([readSettings(), readTeams()])
+    const [settings, teams, mailer] = await Promise.all([readSettings(), readTeams(), findMailer()])
     const active = teams.filter((team) => team.status !== 'withdrawn')
     if (!settings.registrationOpen) throw new Refused(409, 'Registration is closed.')
     if (active.length >= settings.maxTeams) throw new Refused(409, `All ${settings.maxTeams} places are taken.`)
@@ -154,7 +154,9 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
 
     const team = await newTeam(key, checked.value, settings, teams)
     if (!(await store.create(`teams/${id}`, team))) return json({ key }, 200)
-    call.waitUntil(Promise.all([purge(), sendRegistrationMail(team, settings, new URL(request.url).origin)]))
+    // Noted before replying, so the captain's page can say at once that an email is on its way.
+    if (mailer) await logMail(id, { captain: 'sending' }).catch(() => undefined)
+    call.waitUntil(Promise.all([purge(), mailer && sendRegistrationMail(mailer, team, settings, new URL(request.url).origin)]))
     return json({ key }, 201)
   }
 
@@ -224,9 +226,11 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
     if (!(await store.create(`mail/${id}`, log))) await store.update<MailLog>(`mail/${id}`, (before) => ({ ...before, ...log }))
   }
 
-  async function sendRegistrationMail(team: Registration, settings: Settings, origin: string) {
-    const mailer = await findMailer()
-    if (!mailer) return
+  /** An email still on its way after two minutes never went, because the server was stopped while sending it. */
+  const settled = (log: MailLog): MailLog =>
+    log.captain === 'sending' && now().getTime() - Date.parse(log.at) > 120_000 ? { ...log, organisers: 'failed', captain: 'failed' } : log
+
+  async function sendRegistrationMail(mailer: Mailer, team: Registration, settings: Settings, origin: string) {
     const [organisers, captain] = await Promise.all([
       deliver(mailer, organiserMail(team, settings, origin, alertAddresses(settings, mailer)), settings),
       deliver(mailer, captainMail(team, settings, origin), settings),
@@ -276,6 +280,7 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
 
   async function entryView(team: Registration, settings: Settings): Promise<Entry> {
     const log = await store.get<MailLog>(`mail/${team.id}`)
+    const sent = log && settled(log).captain
     return {
       reference: team.reference,
       status: team.status,
@@ -287,7 +292,7 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
       accountNumber: settings.accountNumber,
       payIdName: settings.payIdName,
       canEdit: canEdit(team, settings),
-      emailed: log?.captain === 'sent',
+      emailed: sent === 'sent' || sent === 'sending',
     }
   }
 
@@ -343,7 +348,7 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
       Promise.all(mailKeys.map(async (key) => [key.slice(5), await store.get<MailLog>(key)] as const)),
       findMailer(),
     ])
-    const mail = Object.fromEntries(logs.filter((log): log is readonly [string, MailLog] => log[1] !== null))
+    const mail = Object.fromEntries(logs.flatMap(([id, log]) => (log ? [[id, settled(log)]] : [])))
     return { settings, teams, matches, mail, mailbox: mailer && { address: mailer.inbox, setInNetlify: preset !== null } }
   }
 

@@ -166,6 +166,14 @@
   padding-block: 8px;
   overflow-wrap: anywhere;
 }
+.footer-links .instagram {
+  display: inline-flex;
+  font-weight: 700;
+}
+.footer-links .instagram svg {
+  width: 26px;
+  height: 26px;
+}
 @media (max-width: 720px) {
   .footer-in {
     grid-template-columns: auto 1fr;
