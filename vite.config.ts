@@ -16,9 +16,10 @@ const relaxPolicyInDev: Plugin = {
 /** Link previews need a full address for their picture. Netlify gives the site's own when it builds. */
 const sharePicture: Plugin = {
   name: 'share-picture',
-  transformIndexHtml: () => [
-    { tag: 'meta', attrs: { property: 'og:image', content: `${process.env.URL ?? ''}/share.jpg` }, injectTo: 'head' },
-  ],
+  transformIndexHtml: () => {
+    const site = (process.env.URL ?? '').replace(/^http:/, 'https:')
+    return [{ tag: 'meta', attrs: { property: 'og:image', content: `${site}/share.jpg` }, injectTo: 'head' }]
+  },
 }
 
 export default defineConfig(({ mode, command }) => {

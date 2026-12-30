@@ -1,6 +1,6 @@
 # Wollongong Football Cup
 
-The website for a 7-a-side football tournament.
+The website for a 7-a-side football tournament, live at [wollongongfc.netlify.app](https://wollongongfc.netlify.app).
 
 - **Public site:** table, fixtures, results, and every team with its players on a pitch.
 - **Captains:** register a team, get the PayID and a payment reference, and change the team sheet later from their own private link.
@@ -16,6 +16,8 @@ You need this repository on GitHub and a free [Netlify](https://app.netlify.com)
 4. Open **Settings** and enter your PayID, the account name your bank shows for it, and a contact for captains.
 
 Teams can now register. New teams show up in the organiser area straight away.
+
+To change the password later, edit `ORGANISER_PASSWORD` and deploy again. Everyone then signs in with the new one.
 
 To get a nicer address, change the project name in Netlify or connect your own domain.
 
