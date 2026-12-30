@@ -233,7 +233,7 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
               <button
                 type="button"
                 className="btn line small"
-                onClick={async () => say((await copyText(entryLink(team))) ? "Captain's link copied." : entryLink(team))}
+                onClick={async () => say((await copyText(entryLink(team))) ? 'Captain’s link copied.' : entryLink(team))}
               >
                 Copy captain&rsquo;s link
               </button>

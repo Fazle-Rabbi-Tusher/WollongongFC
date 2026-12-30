@@ -13,11 +13,19 @@ const relaxPolicyInDev: Plugin = {
   },
 }
 
+/** Link previews need a full address for their picture. Netlify gives the site's own when it builds. */
+const sharePicture: Plugin = {
+  name: 'share-picture',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { property: 'og:image', content: `${process.env.URL ?? ''}/share.jpg` }, injectTo: 'head' },
+  ],
+}
+
 export default defineConfig(({ mode, command }) => {
   // Local functions read the same variables Netlify provides on the live site.
   if (command === 'serve') Object.assign(process.env, loadEnv(mode, process.cwd(), ''))
   return {
-    plugins: [react(), netlify(), relaxPolicyInDev],
+    plugins: [react(), netlify(), relaxPolicyInDev, sharePicture],
     build: { assetsInlineLimit: 0 },
   }
 })

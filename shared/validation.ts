@@ -65,7 +65,7 @@ function readNumber(value: unknown, path: string, errors: Errors): number | null
 /** Organisers can leave out contact details they do not have yet. Captains cannot. */
 export function readCaptain(input: unknown, errors: Errors, contactNeeded = true): Captain {
   const raw = object(input)
-  const name = readName(raw.name, 'captain.name', errors, 60, "Enter the captain's name.")
+  const name = readName(raw.name, 'captain.name', errors, 60, 'Enter the captain’s name.')
   const email = clean(raw.email)
   if (email ? !isEmail(email) : contactNeeded) {
     errors['captain.email'] = email ? 'Check this email address, for example sam@example.com.' : 'Enter an email address.'
@@ -208,7 +208,7 @@ export function validateSettings(input: unknown, current: Settings): Result<Sett
   amount('prizeRunnerUp')
   text('prizeNote', 140)
   whole('groups', 1, 8)
-  text('contactInstagram', 40)
+  text('contactInstagram', 300)
   text('payId', 120)
   text('payIdName', 80)
   if ('knockout' in raw) {
@@ -237,7 +237,7 @@ export function validateSettings(input: unknown, current: Settings): Result<Sett
     else if (emails.length > 6) errors.alertEmails = 'Use up to 6 addresses.'
     next.alertEmails = emails.join(', ')
   }
-  next.contactInstagram = next.contactInstagram.replace(/^@|^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?].*$/, '')
+  next.contactInstagram = next.contactInstagram.replace(/^@|^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/[/?].*$/, '')
   if (next.contactInstagram && !/^[\w.]{1,30}$/.test(next.contactInstagram)) {
     errors.contactInstagram = 'Use just the handle, like wollongongcup.'
   }

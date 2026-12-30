@@ -64,7 +64,7 @@ interface Saved {
 
 function RegisterForm() {
   const { settings, price, reload } = useTournament()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
 
@@ -88,6 +88,11 @@ function RegisterForm() {
   const [refused, setRefused] = useState<Errors>({})
   const [problem, setProblem] = useState('')
   const [sending, setSending] = useState(false)
+
+  // A formation in the address is only where they start. It must not undo later changes on a reload.
+  useEffect(() => {
+    if (params.size) setParams({}, { replace: true })
+  }, [params, setParams])
 
   // Phones often reload a tab after you switch apps to look up a name.
   useEffect(() => {

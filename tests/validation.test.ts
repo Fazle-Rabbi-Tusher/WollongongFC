@@ -107,8 +107,11 @@ describe('settings checks', () => {
     expect(Object.keys(result.errors).sort()).toEqual(['alertEmails', 'date', 'fee', 'maxTeams', 'name', 'squadMin'])
   })
 
-  it('reduces an Instagram link to the handle', () => {
-    const result = validateSettings({ contactInstagram: 'https://www.instagram.com/example.cup/?hl=en' }, DEFAULT_SETTINGS)
-    expect(result.ok && result.value.contactInstagram).toBe('example.cup')
+  it('reduces an Instagram link to the handle, however long the link is', () => {
+    const links = ['example.cup', '@example.cup', 'instagram.com/example.cup', 'https://www.instagram.com/example.cup/?hl=en', `https://www.instagram.com/example.cup?igsh=${'x'.repeat(60)}`]
+    for (const contactInstagram of links) {
+      const result = validateSettings({ contactInstagram }, DEFAULT_SETTINGS)
+      expect(result.ok && result.value.contactInstagram).toBe('example.cup')
+    }
   })
 })
