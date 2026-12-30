@@ -1,0 +1,89 @@
+.field {
+  container-type: inline-size;
+}
+.marker {
+  --kit: clamp(50px, 15.5cqw, 96px);
+  position: absolute;
+  left: 0;
+  bottom: -1.6em;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: clamp(84px, 29cqw, 170px);
+  color: var(--white);
+  text-align: center;
+  font-size: clamp(12px, 2.7cqw, 15px);
+  line-height: 1.15;
+}
+.marker-kit {
+  position: relative;
+  width: var(--kit);
+}
+/* A printed shadow falling to the right, like the poster's disc. */
+.marker-kit::before {
+  content: '';
+  position: absolute;
+  left: 16%;
+  right: -10%;
+  bottom: -3%;
+  height: 15%;
+  border-radius: 50%;
+  background: var(--deep);
+  opacity: 0.55;
+}
+.marker-kit .kit {
+  position: relative;
+  width: 100%;
+}
+.marker-name {
+  position: relative;
+  margin-top: -2px;
+  padding: 4px 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.marker-captain {
+  position: absolute;
+  left: 4%;
+  top: 20%;
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--white);
+  font-weight: 800;
+}
+.marker.empty .marker-kit::before {
+  content: none;
+}
+.marker.empty .marker-name {
+  background: var(--deep);
+  color: var(--white);
+}
+button.marker {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+button.marker .kit {
+  transition: transform 0.16s;
+}
+button.marker:hover .kit,
+.marker.picked .kit {
+  transform: translateY(-7%);
+}
+.marker.picked .marker-name {
+  background: var(--blue);
+  color: var(--white);
+}
+button.marker:focus-visible {
+  outline-color: var(--white);
+  outline-offset: 2px;
+}

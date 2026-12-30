@@ -1,0 +1,343 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
+import { addDays, formatDate, formatTime, money } from '../../shared/format'
+import { FORMATIONS, STARTERS } from '../../shared/formations'
+import type { Captain, Entry as EntryData, TeamSheet } from '../../shared/types'
+import { nameKey, validateRegistration, type Errors } from '../../shared/validation'
+import { Field } from '../art/Field'
+import { keeperKit } from '../art/kits'
+import { Contact } from '../components/Contact'
+import { PageTop } from '../components/Frame'
+import { KitPicker } from '../components/KitPicker'
+import { Marker } from '../components/Marker'
+import { SheetFields } from '../components/SheetFields'
+import { CaptainFields } from '../components/CaptainFields'
+import { nextOnEnter } from '../components/TextInput'
+import { api, ApiError, message } from '../lib/api'
+import { copyText, ownEntry } from '../lib/browser'
+import { toDraft } from '../lib/draft'
+import { useTitle, useTournament } from '../lib/tournament'
+import './entry.css'
+
+/** A captain's private page: how to pay, where the entry stands, and the team sheet. */
+export function Entry() {
+  useTitle('Your entry')
+  const { key = '' } = useParams()
+  const fresh = (useLocation().state as { fresh?: boolean } | null)?.fresh === true
+  const { settings } = useTournament()
+  const [entry, setEntry] = useState<EntryData | null>(null)
+  const [problem, setProblem] = useState('')
+
+  const load = useCallback(async () => {
+    try {
+      const next = await api<EntryData>('GET', `entry/${encodeURIComponent(key)}`)
+      setEntry(next)
+      setProblem('')
+      if (next.status === 'withdrawn') ownEntry.clear()
+      else ownEntry.write(key)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404 && ownEntry.read() === key) ownEntry.clear()
+      setProblem(message(error))
+    }
+  }, [key])
+
+  // Coming back from the banking app is when a captain wants to see news.
+  useEffect(() => {
+    void load()
+    const onShow = () => {
+      if (document.visibilityState === 'visible') void load()
+    }
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [load])
+
+  if (!entry) {
+    return (
+      <>
+        <PageTop title="Your entry" />
+        <main id="main" className="section wrap">
+          {problem && (
+            <p className="message">
+              {problem} Check the link, or try again. <Contact lead="For help," />
+            </p>
+          )}
+        </main>
+      </>
+    )
+  }
+
+  const { status, amountDue } = entry
+  const kickOff = [formatDate(settings.date, 'full'), formatTime(settings.startTime)].filter(Boolean).join(', ')
+  return (
+    <>
+      <PageTop title={entry.sheet.teamName}>
+        {status === 'pending' && (
+          <p>
+            <strong>You are registered.</strong>{' '}
+            {amountDue === null ? 'The organisers will confirm your place.' : `Pay ${money(amountDue)} to confirm your place.`}
+          </p>
+        )}
+        {status === 'confirmed' && (
+          <p>
+            <strong>You are in.</strong> Your payment has arrived. See you on {kickOff}
+            {settings.venue && ` at ${settings.venue}`}.
+          </p>
+        )}
+        {status === 'withdrawn' && <p>This entry has been withdrawn.</p>}
+      </PageTop>
+      <main id="main" className="section wrap entry">
+        {status === 'pending' && <Payment entry={entry} fresh={fresh} />}
+        {status === 'withdrawn' ? (
+          <p className="message">
+            If that is a mistake, talk to the organisers. <Contact lead="You can" />
+          </p>
+        ) : (
+          <Sheet entry={entry} link={key} onSaved={setEntry} />
+        )}
+      </main>
+    </>
+  )
+}
+
+function Payment({ entry, fresh }: { entry: EntryData; fresh: boolean }) {
+  const { payId, payIdName, amountDue, reference, captain, emailOn } = entry
+  return (
+    <section className="payment" aria-labelledby="payment-title">
+      <h2 id="payment-title" className="subtitle">
+        {payId ? 'Pay by PayID' : 'How to pay'}
+      </h2>
+      {amountDue !== null && <p className="payment-amount">{money(amountDue)}</p>}
+      <dl>
+        {payId && (
+          // Bank apps can refuse a mobile number with spaces in it.
+          <CopyRow label="PayID" value={payId} copy={payId.replace(/(?<=\d)\s+(?=\d)/g, '')} />
+        )}
+        {payId && payIdName && <CopyRow label="Account name" value={payIdName} />}
+        <CopyRow label="Reference" value={reference} copy={reference} />
+      </dl>
+      {payId ? (
+        <p>
+          Choose to pay a PayID in your banking app.{' '}
+          {payIdName && `Before you send, check that your bank shows the name ${payIdName}. `}
+          Add the reference so the organisers can match your payment.
+        </p>
+      ) : (
+        <p>The PayID will appear here soon. Come back to this page, or wait for the organisers to contact you.</p>
+      )}
+      <p>Your place is confirmed when the payment arrives. This page will say so.</p>
+      {fresh && captain.mobile && captain.email && (
+        <p>
+          The organisers will use {captain.mobile} and {captain.email} to reach you.
+        </p>
+      )}
+      <KeepLink emailOn={emailOn} />
+      <p className="field-hint">
+        <Contact lead="Something wrong? You can" />
+      </p>
+    </section>
+  )
+}
+
+function KeepLink({ emailOn }: { emailOn: boolean }) {
+  const [copied, copy] = useCopy(location.href)
+  return (
+    <div className="keep">
+      <p>
+        <strong>Keep the link to this page.</strong> It is how you get back to your entry.{emailOn && ' We have emailed it to you too.'}
+      </p>
+      <button type="button" className="btn line small" onClick={copy}>
+        {copied || 'Copy link'}
+      </button>
+    </div>
+  )
+}
+
+/** Copies text and says how it went for a moment. */
+function useCopy(text: string): [state: string, copy: () => void] {
+  const [state, setState] = useState('')
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const copy = async () => {
+    setState((await copyText(text)) ? 'Copied' : 'Press and hold to copy')
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setState(''), 2500)
+  }
+  return [state, () => void copy()]
+}
+
+function CopyRow({ label, value, copy }: { label: string; value: string; copy?: string }) {
+  const [state, doCopy] = useCopy(copy ?? '')
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+      {copy && (
+        <button type="button" className="btn line small" onClick={doCopy} aria-label={state ? undefined : `Copy ${label}`}>
+          {state || 'Copy'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+interface SheetProps {
+  entry: EntryData
+  link: string
+  onSaved: (next: EntryData) => void
+}
+
+function Sheet({ entry, link, onSaved }: SheetProps) {
+  const { settings, reload } = useTournament()
+  const [editing, setEditing] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const { sheet, captain } = entry
+  const complete = captain.mobile && captain.email && sheet.starters.some(Boolean)
+  if (editing) {
+    return (
+      <SheetEditor
+        entry={entry}
+        link={link}
+        onClose={(next) => {
+          if (next) {
+            onSaved(next)
+            void reload()
+          }
+          setSaved(Boolean(next))
+          setEditing(false)
+        }}
+      />
+    )
+  }
+  return (
+    <section className="entry-sheet" aria-labelledby="sheet-title">
+      <h2 id="sheet-title" className="subtitle">
+        Team sheet
+      </h2>
+      <Lineup sheet={sheet} captain={captain.name} />
+      {saved && (
+        <p role="status">
+          <strong>Your changes are saved.</strong>
+        </p>
+      )}
+      {entry.canEdit ? (
+        <>
+          <button type="button" className="btn" onClick={() => setEditing(true)}>
+            {complete ? 'Change your team' : 'Fill in your team'}
+          </button>
+          {settings.date && <p className="field-hint">You can change it until {formatDate(addDays(settings.date, -1), 'day')}.</p>}
+        </>
+      ) : (
+        <p className="field-hint">Team sheets are locked now. To change yours, talk to the organisers.</p>
+      )}
+      {entry.status === 'confirmed' && (
+        <p>
+          <Link to="/teams">See it on the teams page</Link>
+        </p>
+      )}
+    </section>
+  )
+}
+
+function Lineup({ sheet, captain }: { sheet: TeamSheet; captain: string }) {
+  const { spots } = FORMATIONS[sheet.formation]
+  const isCaptain = (name: string) => nameKey(name) === nameKey(captain)
+  return (
+    <div className="lineup">
+      <Field
+        formation={sheet.formation}
+        player={(i) => {
+          const player = sheet.starters[i]
+          return (
+            <Marker
+              kit={i ? sheet.kit : keeperKit(sheet.kit)}
+              number={player?.number}
+              name={player?.name ?? spots[i]!.name}
+              captain={player ? isCaptain(player.name) : false}
+              empty={!player}
+            />
+          )
+        }}
+      />
+      {sheet.subs.length > 0 && (
+        <div className="bench">
+          {sheet.subs.map((sub, i) => (
+            <div key={i}>
+              <Marker kit={sub.line === 'GK' ? keeperKit(sheet.kit) : sheet.kit} number={sub.number} name={sub.name} captain={isCaptain(sub.name)} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+interface SheetEditorProps {
+  entry: EntryData
+  link: string
+  onClose: (next: EntryData | null) => void
+}
+
+function SheetEditor({ entry, link, onClose }: SheetEditorProps) {
+  const { settings } = useTournament()
+  const form = useRef<HTMLFormElement>(null)
+  const [draft, setDraft] = useState(() => toDraft(entry.sheet, settings.squadMax - STARTERS))
+  const [captain, setCaptain] = useState<Captain>(entry.captain)
+  const [attempts, setAttempts] = useState(0)
+  const [problem, setProblem] = useState('')
+  const [saving, setSaving] = useState(false)
+  const checked = validateRegistration({ captain, sheet: draft }, settings)
+  const errors: Errors = attempts && !checked.ok ? checked.errors : {}
+
+  useEffect(() => {
+    if (attempts) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [attempts])
+  useEffect(() => {
+    form.current?.scrollIntoView({ block: 'start' })
+  }, [])
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault()
+    setProblem('')
+    if (!checked.ok) return setAttempts(attempts + 1)
+    setSaving(true)
+    try {
+      onClose(await api<EntryData>('PUT', `entry/${link}`, { sheet: draft, captain }))
+    } catch (error) {
+      setProblem(message(error))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className="sheet-form entry-editor" ref={form} onSubmit={save} onKeyDown={nextOnEnter} noValidate>
+      <SheetFields draft={draft} onChange={setDraft} errors={errors} captain={captain.name} />
+      <section className="form-block" aria-labelledby="shirt-title">
+        <h2 id="shirt-title" className="subtitle">
+          Shirt
+        </h2>
+        <KitPicker kit={draft.kit} onChange={(kit) => setDraft({ ...draft, kit })} />
+      </section>
+      <section className="form-block" aria-labelledby="captain-title">
+        <h2 id="captain-title" className="subtitle">
+          Captain
+        </h2>
+        <CaptainFields captain={captain} onChange={setCaptain} errors={errors} />
+      </section>
+      <div className="form-block">
+        {(problem || errors.squad || Object.keys(errors).length > 0) && (
+          <p className="form-problem" role="alert">
+            {problem || errors.squad || 'Some fields above need fixing.'}
+          </p>
+        )}
+        <div className="form-actions">
+          <button type="submit" className="btn" disabled={saving}>
+            {saving ? 'Saving' : 'Save changes'}
+          </button>
+          <button type="button" className="btn line" onClick={() => onClose(null)}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </form>
+  )
+}

@@ -1,0 +1,187 @@
+.standings-wait {
+  min-height: 640px;
+}
+.standings {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.standings caption {
+  text-align: left;
+  font: 900 clamp(28px, 3.2vw, 38px) / 1 var(--display);
+  text-transform: uppercase;
+  padding-bottom: 8px;
+}
+.standings abbr {
+  text-decoration: none;
+}
+.standings thead th {
+  padding: 8px 6px;
+  border-bottom: 4px solid var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--soft);
+  text-align: center;
+}
+.standings tbody tr {
+  border-bottom: 1px solid var(--hair);
+}
+.standings tbody tr:last-child {
+  border-bottom: 0;
+}
+.standings th,
+.standings td {
+  min-width: 40px;
+}
+.standings td {
+  height: 54px;
+  padding: 4px 6px;
+  text-align: center;
+}
+.standings .team {
+  width: 100%;
+  text-align: left;
+  font-weight: 700;
+}
+.standings .team > a,
+.standings .team > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  line-height: 1.2;
+}
+.standings .team > a:hover {
+  text-decoration: underline;
+}
+.standings .kit {
+  flex: none;
+  width: 32px;
+}
+.standings .pos {
+  min-width: 46px;
+  padding-left: 0;
+  font: 900 24px/1 var(--display);
+}
+/* Places that go through sit on the poster's blue disc. */
+.standings .through .pos span {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--white);
+}
+.standings .points {
+  min-width: 58px;
+}
+.standings td.points {
+  font: 900 28px/1 var(--display);
+}
+.standings .form {
+  min-width: 150px;
+}
+.form-run {
+  display: inline-flex;
+  gap: 4px;
+}
+.form-run abbr {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-weight: 700;
+  font-size: 13px;
+  background: var(--tint);
+}
+.form-run .W {
+  background: var(--turf);
+  color: var(--white);
+}
+.form-run .L {
+  background: var(--ink);
+  color: var(--white);
+}
+.standings .held,
+.standings .open {
+  color: var(--soft);
+}
+.standings .open .team {
+  font-weight: 400;
+}
+.standings .held .kit {
+  color: var(--blue);
+}
+.standings .open .kit {
+  color: #aeb6a4;
+}
+.standings .state {
+  text-align: right;
+  white-space: nowrap;
+}
+.standings .state a {
+  display: inline-block;
+  padding: 10px 0 10px 14px;
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.standings-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  gap: clamp(32px, 5vw, 56px) clamp(28px, 5vw, 64px);
+}
+.standings.compact .wide {
+  display: none;
+}
+.standings.compact th,
+.standings.compact td {
+  min-width: 34px;
+}
+
+@media (max-width: 760px) {
+  .standings .wide,
+  .standings .form {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .standings {
+    font-size: 15px;
+  }
+  .standings thead th {
+    padding-inline: 2px;
+  }
+  .standings th,
+  .standings td,
+  .standings.compact th,
+  .standings.compact td {
+    min-width: 27px;
+    padding-inline: 2px;
+  }
+  .standings .pos {
+    min-width: 30px;
+    font-size: 20px;
+  }
+  .standings .through .pos span {
+    width: 28px;
+    height: 28px;
+  }
+  .standings .points,
+  .standings.compact .points {
+    min-width: 34px;
+  }
+  .standings td.points {
+    font-size: 24px;
+  }
+  .standings .kit {
+    width: 26px;
+  }
+  .standings .team > a,
+  .standings .team > span {
+    gap: 8px;
+  }
+}

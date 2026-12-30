@@ -1,0 +1,142 @@
+.matches {
+  border-top: 4px solid var(--ink);
+}
+.match {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 118px minmax(0, 1fr) 110px;
+  align-items: center;
+  gap: 8px clamp(10px, 2vw, 22px);
+  min-height: 72px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--hair);
+}
+.match-when {
+  font-weight: 700;
+  line-height: 1.25;
+}
+.match-when small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.match-team {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.2;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.match-team.home {
+  justify-content: flex-end;
+  text-align: right;
+}
+.match-team.away {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+a.match-team:hover span {
+  text-decoration: underline;
+}
+.match-team .kit {
+  flex: none;
+  width: 36px;
+}
+.match-team.lost {
+  font-weight: 400;
+}
+.match-team.unknown {
+  font-weight: 400;
+  color: var(--soft);
+}
+.match-short {
+  display: none;
+}
+.match-score {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.match-score > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px 6px;
+  background: var(--ink);
+  color: var(--white);
+  font: 900 30px/1 var(--display);
+}
+.match-score i {
+  width: 9px;
+  height: 3px;
+  background: currentColor;
+}
+.match-score.waiting > span {
+  background: var(--tint);
+  color: var(--ink);
+  font: 700 17px/1 var(--text);
+  padding: 11px 16px;
+}
+.match-score small {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.match-live {
+  color: var(--blue);
+}
+.match-stage {
+  text-align: right;
+  color: var(--soft);
+  font-size: 15px;
+}
+@media (max-width: 760px) {
+  .match-long {
+    display: none;
+  }
+  .match-short {
+    display: inline;
+  }
+  .match {
+    grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr);
+    padding-block: 12px 14px;
+  }
+  .match-when {
+    grid-column: 1 / 3;
+    grid-row: 1;
+  }
+  .match-when small {
+    display: inline;
+    margin-left: 8px;
+  }
+  .match-stage {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .match-team,
+  .match-score {
+    grid-row: 2;
+  }
+  .match-team {
+    font-size: 15px;
+    gap: 8px;
+  }
+  .match-team .kit {
+    width: 28px;
+  }
+  .match-score:not(.waiting) > span:first-child {
+    font-size: 26px;
+    padding: 6px 10px 5px;
+    gap: 7px;
+  }
+  .match-score small {
+    white-space: normal;
+    text-align: center;
+    max-width: 92px;
+    line-height: 1.2;
+  }
+}

@@ -1,0 +1,59 @@
+.formations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.formations label {
+  position: relative;
+  cursor: pointer;
+}
+.formations input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.formations span {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  padding: 4px 13px 2px;
+  font: 900 25px/1 var(--display);
+  box-shadow: inset 0 0 0 2px currentColor;
+  transition: background-color 0.15s, color 0.15s;
+}
+.formations label:hover span {
+  background: var(--blue);
+  color: var(--white);
+}
+.formations input:checked + span {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.on-dark .formations input:checked + span {
+  box-shadow: none;
+}
+.formations input:focus-visible + span {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.on-dark .formations input:focus-visible + span {
+  outline-color: var(--white);
+}
+.sheet-form .formations input:checked + span {
+  background: var(--ink);
+  color: var(--white);
+}
+@media (max-width: 480px) {
+  .formations {
+    gap: 4px;
+  }
+  .formations label {
+    flex: 1 1 auto;
+  }
+  .formations span {
+    padding-inline: 4px;
+    font-size: 21px;
+  }
+}
