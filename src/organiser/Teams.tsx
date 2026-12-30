@@ -10,7 +10,7 @@ import { CaptainFields } from '../components/CaptainFields'
 import { KitPicker } from '../components/KitPicker'
 import { SheetFields } from '../components/SheetFields'
 import { nextOnEnter, TextInput } from '../components/TextInput'
-import { ApiError } from '../lib/api'
+import { ApiError, server } from '../lib/api'
 import { copyText } from '../lib/browser'
 import { emptyDraft, toDraft } from '../lib/draft'
 import { ActionButton } from './ActionButton'
@@ -133,8 +133,7 @@ function ToDo() {
         {!emailOn && (
           <li>
             <span>
-              <strong>Email is off.</strong> New teams only show here until SMTP_USER and SMTP_PASS are set in Netlify. The README has the
-              steps.
+              <strong>Email is off.</strong> New teams only show up here. The README has the steps to turn it on.
             </span>
           </li>
         )}
@@ -143,7 +142,7 @@ function ToDo() {
   )
 }
 
-const entryLink = (team: Registration) => `${location.origin}/entry/${team.key}`
+const entryLink = (team: Registration) => `${server.origin}/entry/${team.key}`
 
 function paymentText(team: Registration, settings: Settings) {
   const first = team.captain.name.split(' ')[0]

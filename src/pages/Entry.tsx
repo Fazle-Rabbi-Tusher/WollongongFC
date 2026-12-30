@@ -13,7 +13,7 @@ import { Marker } from '../components/Marker'
 import { SheetFields } from '../components/SheetFields'
 import { CaptainFields } from '../components/CaptainFields'
 import { nextOnEnter } from '../components/TextInput'
-import { api, ApiError, message } from '../lib/api'
+import { api, ApiError, message, server } from '../lib/api'
 import { copyText, ownEntry } from '../lib/browser'
 import { toDraft } from '../lib/draft'
 import { useTitle, useTournament } from '../lib/tournament'
@@ -94,7 +94,7 @@ export function Entry() {
         {status === 'withdrawn' && <p>This entry has been withdrawn.</p>}
       </PageTop>
       <main id="main" className="section wrap entry">
-        {status === 'pending' && <Payment entry={entry} fresh={fresh} />}
+        {status === 'pending' && <Payment entry={entry} link={key} fresh={fresh} />}
         {status === 'withdrawn' ? (
           <p className="message">
             If that is a mistake, talk to the organisers. <Contact lead="You can" />
@@ -107,7 +107,7 @@ export function Entry() {
   )
 }
 
-function Payment({ entry, fresh }: { entry: EntryData; fresh: boolean }) {
+function Payment({ entry, link, fresh }: { entry: EntryData; link: string; fresh: boolean }) {
   const { payId, payIdName, amountDue, reference, captain, emailOn } = entry
   return (
     <section className="payment" aria-labelledby="payment-title">
@@ -138,7 +138,7 @@ function Payment({ entry, fresh }: { entry: EntryData; fresh: boolean }) {
           The organisers will use {captain.mobile} and {captain.email} to reach you.
         </p>
       )}
-      <KeepLink emailOn={emailOn} />
+      <KeepLink link={link} emailOn={emailOn} />
       <p className="field-hint">
         <Contact lead="Something wrong? You can" />
       </p>
@@ -146,8 +146,8 @@ function Payment({ entry, fresh }: { entry: EntryData; fresh: boolean }) {
   )
 }
 
-function KeepLink({ emailOn }: { emailOn: boolean }) {
-  const [copied, copy] = useCopy(location.href)
+function KeepLink({ link, emailOn }: { link: string; emailOn: boolean }) {
+  const [copied, copy] = useCopy(`${server.origin}/entry/${link}`)
   return (
     <div className="keep">
       <p>

@@ -10,8 +10,7 @@ export interface Store {
   remove(key: string): Promise<void>
 }
 
-export function memoryStore(): Store {
-  const data = new Map<string, string>()
+export function memoryStore(data = new Map<string, string>()): Store {
   const read = (key: string) => {
     const value = data.get(key)
     return value === undefined ? null : JSON.parse(value)

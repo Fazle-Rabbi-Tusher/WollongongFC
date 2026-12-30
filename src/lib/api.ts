@@ -10,24 +10,20 @@ export class ApiError extends Error {
   }
 }
 
-type Transport = (request: Request) => Promise<Response>
-let transport: Transport = (request) => fetch(request)
-
-/** Lets the click-through demo answer requests inside the browser. */
-export const setTransport = (next: Transport) => {
-  transport = next
+/** Where the site's server is. The click-through preview puts its own here, running in the page. */
+export const server = {
+  origin: location.origin,
+  send: (path: string, init: RequestInit): Promise<Response> => fetch(path, init),
 }
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response
   try {
-    response = await transport(
-      new Request(new URL(`/api/${path}`, location.origin), {
-        method,
-        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-    )
+    response = await server.send(`/api/${path}`, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
   } catch {
     throw new ApiError(0, 'No connection. Check your internet and try again.')
   }
