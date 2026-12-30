@@ -8,6 +8,7 @@ import { CaptainFields } from '../components/CaptainFields'
 import { Contact } from '../components/Contact'
 import { PageTop } from '../components/Frame'
 import { KitPicker } from '../components/KitPicker'
+import { LoadFailed } from '../components/LoadFailed'
 import { SheetFields } from '../components/SheetFields'
 import { nextOnEnter, TextInput } from '../components/TextInput'
 import { api, ApiError, message } from '../lib/api'
@@ -19,12 +20,21 @@ const TITLE = 'Register your team'
 
 export function Register() {
   useTitle(TITLE)
-  const { settings, open, price, ready, canRegister } = useTournament()
+  const { settings, open, price, ready, failed, canRegister } = useTournament()
   // Once somebody has started, the last place going elsewhere must not wipe their form.
   const [started, setStarted] = useState(false)
   if (ready && canRegister && !started) setStarted(true)
 
-  if (!ready) return <PageTop title={TITLE} />
+  if (!ready) {
+    return (
+      <>
+        <PageTop title={TITLE} />
+        <main id="main" className="section wrap">
+          {failed && <LoadFailed what="Registration" />}
+        </main>
+      </>
+    )
+  }
   if (!started) {
     return (
       <>

@@ -2,6 +2,7 @@ import { STAGE_NAMES } from '../../shared/schedule'
 import { byKickoff } from '../../shared/standings'
 import type { Stage } from '../../shared/types'
 import { PageTop } from '../components/Frame'
+import { LoadFailed } from '../components/LoadFailed'
 import { MatchList } from '../components/Matches'
 import { useTitle, useTournament } from '../lib/tournament'
 
@@ -23,11 +24,8 @@ export function Fixtures() {
             <MatchList matches={list} showStage={stage === 'group' || list.length > 1} />
           </section>
         ))}
-        {ready && !stages.length && (
-          <p className="message">
-            {failed ? 'The fixtures did not load. Reload the page to try again.' : 'Fixtures go up here once the draw is made.'}
-          </p>
-        )}
+        {ready && !stages.length && <p className="message">Fixtures go up here once the draw is made.</p>}
+        {failed && <LoadFailed what="The fixtures" />}
       </main>
     </>
   )

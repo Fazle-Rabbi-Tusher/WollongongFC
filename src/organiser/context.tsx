@@ -29,6 +29,8 @@ export function OrganiserProvider({ signIn, children }: Props) {
   const { reload: reloadSite } = useTournament()
   const [data, setData] = useState<OrganiserData | null>(null)
   const [locked, setLocked] = useState<string | null>(null)
+  const [problem, setProblem] = useState('')
+  const showing = useRef(false)
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -42,12 +44,17 @@ export function OrganiserProvider({ signIn, children }: Props) {
     try {
       setData(await api<OrganiserData>('GET', 'organiser'))
       setLocked(null)
+      setProblem('')
+      showing.current = true
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 0
       if (status === 401 || status === 503) {
         setData(null)
         setLocked(status === 503 ? message(error) : '')
-      } else say(message(error), true)
+        showing.current = true
+      } else if (showing.current) say(message(error), true)
+      // With nothing on screen yet, the page itself says what went wrong.
+      else setProblem(message(error))
     }
   }, [say])
 
@@ -90,7 +97,21 @@ export function OrganiserProvider({ signIn, children }: Props) {
 
   return (
     <>
-      {locked !== null ? signIn(() => void load(), locked) : value && <Context.Provider value={value}>{children}</Context.Provider>}
+      {locked !== null ? (
+        signIn(() => void load(), locked)
+      ) : value ? (
+        <Context.Provider value={value}>{children}</Context.Provider>
+      ) : (
+        problem && (
+          <main id="main" className="wrap section load-failed">
+            <h1 className="title">Organiser</h1>
+            <p className="message">{problem}</p>
+            <button type="button" className="btn" onClick={() => void load()}>
+              Try again
+            </button>
+          </main>
+        )
+      )}
       <div className="notice-area" role="status">
         {notice && <p className={notice.bad ? 'notice-bar bad' : 'notice-bar'}>{notice.text}</p>}
       </div>

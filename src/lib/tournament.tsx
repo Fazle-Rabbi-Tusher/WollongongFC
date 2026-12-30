@@ -10,8 +10,9 @@ interface Tournament {
   teams: PublicTeam[]
   held: number
   matches: PublicData['matches']
-  /** False until the first answer, so pages can avoid showing out-of-date details. */
+  /** False until the first answer, so pages never show built-in details that may be out of date. */
   ready: boolean
+  /** The first answer never came. */
   failed: boolean
   price: Price
   /** Places nobody has registered for yet. */
@@ -58,16 +59,17 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
     const { settings, teams, held, matches } = data ?? EMPTY
     const open = Math.max(0, settings.maxTeams - teams.length - held)
     const over = settings.date !== '' && sydneyDate(now) > settings.date
+    const lost = failed && data === null
     return {
       settings,
       teams,
       held,
       matches,
-      ready: data !== null || failed,
-      failed: failed && data === null,
+      ready: data !== null,
+      failed: lost,
       price: priceAt(settings, now),
       open,
-      canRegister: settings.registrationOpen && open > 0 && !over,
+      canRegister: settings.registrationOpen && open > 0 && !over && !lost,
       reload,
     }
   }, [data, failed, now, reload])

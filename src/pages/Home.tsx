@@ -13,6 +13,7 @@ import { HOUSE_KEEPER, HOUSE_KIT } from '../art/kits'
 import { Trophy } from '../art/Trophy'
 import { FormationPicker } from '../components/FormationPicker'
 import { Top } from '../components/Frame'
+import { LoadFailed } from '../components/LoadFailed'
 import { Marker } from '../components/Marker'
 import { MatchList } from '../components/Matches'
 import { Standings } from '../components/Standings'
@@ -21,22 +22,27 @@ import './home.css'
 
 export function Home() {
   useTitle('')
+  const { failed } = useTournament()
   return (
     <>
       <Hero />
       <main id="main">
-        <Prizes />
-        <TableSection />
-        <MatchSection />
-        <PickYourSeven />
-        <TheDay />
+        {!failed && (
+          <>
+            <Prizes />
+            <TableSection />
+            <MatchSection />
+            <PickYourSeven />
+            <TheDay />
+          </>
+        )}
       </main>
     </>
   )
 }
 
 function Hero() {
-  const { settings, ready } = useTournament()
+  const { settings, ready, failed } = useTournament()
   const [first, ...rest] = settings.name.split(' ')
   return (
     <Top className="hero">
@@ -52,12 +58,18 @@ function Hero() {
         <div className="hero-art">
           <HeroBall />
         </div>
-        <div className="hero-facts" data-ready={ready}>
-          <p className="hero-when">
-            {settings.date ? formatDate(settings.date) : 'Date to be announced'}
-            <span>{[formatTimeRange(settings.startTime, settings.endTime), settings.venue].filter(Boolean).join(', ')}</span>
-          </p>
-          <EntryOffer />
+        <div className="hero-facts" data-ready={ready || failed}>
+          {failed ? (
+            <LoadFailed what="The event details" />
+          ) : (
+            <>
+              <p className="hero-when">
+                {settings.date ? formatDate(settings.date) : 'Date to be announced'}
+                <span>{[formatTimeRange(settings.startTime, settings.endTime), settings.venue].filter(Boolean).join(', ')}</span>
+              </p>
+              <EntryOffer />
+            </>
+          )}
         </div>
       </div>
     </Top>
@@ -163,29 +175,20 @@ function Prizes() {
 }
 
 function TableSection() {
-  const { settings, open, ready, canRegister, failed, reload } = useTournament()
+  const { settings, open, ready, canRegister } = useTournament()
   return (
     <section className="section wrap" aria-labelledby="table-title">
       <div className="section-head">
         <h2 id="table-title" className="title">
           Table
         </h2>
-        {ready && !failed && canRegister && (
+        {ready && canRegister && (
           <p>
             <strong className="num">{open}</strong> of {settings.maxTeams} places left
           </p>
         )}
       </div>
-      {failed ? (
-        <p className="notice">
-          The table did not load.{' '}
-          <button type="button" className="link" onClick={() => void reload()}>
-            Try again
-          </button>
-        </p>
-      ) : (
-        <Standings />
-      )}
+      <Standings />
     </section>
   )
 }

@@ -7,6 +7,7 @@ import { Field } from '../art/Field'
 import { Kit } from '../art/Kit'
 import { keeperKit } from '../art/kits'
 import { PageTop } from '../components/Frame'
+import { LoadFailed } from '../components/LoadFailed'
 import { Marker } from '../components/Marker'
 import { MatchList } from '../components/Matches'
 import { useTitle, useTournament } from '../lib/tournament'
@@ -17,10 +18,20 @@ const HEADINGS: Record<Line, string> = { GK: 'Goalkeepers', DEF: 'Defenders', MI
 
 export function Team() {
   const { id } = useParams()
-  const { teams, matches, ready } = useTournament()
+  const { teams, matches, ready, failed } = useTournament()
   const team = teams.find((other) => other.id === id)
   useTitle(team?.name ?? 'Team')
-  if (!team) return ready ? <NotFound /> : <PageTop title="Team" />
+  if (!team && ready) return <NotFound />
+  if (!team) {
+    return (
+      <>
+        <PageTop title="Team" />
+        <main id="main" className="section wrap">
+          {failed && <LoadFailed what="This team" />}
+        </main>
+      </>
+    )
+  }
 
   const { spots } = FORMATIONS[team.formation]
   const squad: (PublicPlayer & { line: Line; sub: boolean })[] = [

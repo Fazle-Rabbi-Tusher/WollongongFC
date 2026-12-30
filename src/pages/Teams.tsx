@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Kit, OpenKit } from '../art/Kit'
 import { PageTop } from '../components/Frame'
+import { LoadFailed } from '../components/LoadFailed'
 import { useTitle, useTournament } from '../lib/tournament'
 import './teams.css'
 
@@ -11,8 +12,8 @@ export function Teams() {
     <>
       <PageTop title="Teams" />
       <main id="main" className="section wrap">
-        {failed && <p className="message">The teams did not load. Reload the page to try again.</p>}
-        {ready && !failed && (
+        {failed && <LoadFailed what="The teams" />}
+        {ready && (
           <ul className="shirts">
             {teams.map((team) => (
               <li key={team.id}>

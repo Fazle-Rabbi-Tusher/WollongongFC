@@ -26,18 +26,19 @@ export function Entry() {
   const fresh = (useLocation().state as { fresh?: boolean } | null)?.fresh === true
   const { settings } = useTournament()
   const [entry, setEntry] = useState<EntryData | null>(null)
-  const [problem, setProblem] = useState('')
+  const [problem, setProblem] = useState<{ text: string; wrongLink: boolean } | null>(null)
 
   const load = useCallback(async () => {
     try {
       const next = await api<EntryData>('GET', `entry/${encodeURIComponent(key)}`)
       setEntry(next)
-      setProblem('')
+      setProblem(null)
       if (next.status === 'withdrawn') ownEntry.clear()
       else ownEntry.write(key)
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404 && ownEntry.read() === key) ownEntry.clear()
-      setProblem(message(error))
+      const wrongLink = error instanceof ApiError && error.status === 404
+      if (wrongLink && ownEntry.read() === key) ownEntry.clear()
+      setProblem({ text: message(error), wrongLink })
     }
   }, [key])
 
@@ -57,9 +58,16 @@ export function Entry() {
         <PageTop title="Your entry" />
         <main id="main" className="section wrap">
           {problem && (
-            <p className="message">
-              {problem} Check the link, or try again. <Contact lead="For help," />
-            </p>
+            <div className="load-failed">
+              <p className="message">
+                {problem.text} {problem.wrongLink && 'Check that you have the whole link.'} <Contact lead="For help," />
+              </p>
+              {!problem.wrongLink && (
+                <button type="button" className="btn" onClick={() => void load()}>
+                  Try again
+                </button>
+              )}
+            </div>
           )}
         </main>
       </>
