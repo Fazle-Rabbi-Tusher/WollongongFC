@@ -19,6 +19,8 @@ Teams can now register. New teams show up in the organiser area straight away.
 
 To get a nicer address, change the project name in Netlify or connect your own domain.
 
+On Netlify's free plan each deploy uses part of a [monthly allowance](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/how-credits-work/), enough for about 20, and the site pauses if it runs out. Every change pushed to the live branch is a deploy, so save small changes up and push them together. Teams, scores and settings changed in the organiser area do not count.
+
 ### Get an email for every new team
 
 This is optional. It also emails captains their payment details and tells them when their payment has arrived.
