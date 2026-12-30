@@ -107,6 +107,9 @@
   max-width: 56ch;
   font-size: 18px;
 }
+.page-share {
+  margin-top: clamp(16px, 2vw, 22px);
+}
 .page-line {
   position: absolute;
   z-index: 0;

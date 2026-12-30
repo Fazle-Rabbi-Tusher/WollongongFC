@@ -52,7 +52,7 @@ export function Register() {
   }
   return (
     <>
-      <PageTop title={TITLE}>
+      <PageTop title={TITLE} share>
         {price.amount !== null && (
           <p>
             <strong>{money(price.amount)} per team</strong>

@@ -7,6 +7,7 @@ import { nameKey, validateRegistration, type Errors } from '../../shared/validat
 import { Field } from '../art/Field'
 import { keeperKit } from '../art/kits'
 import { Contact } from '../components/Contact'
+import { CopyButton } from '../components/CopyButton'
 import { PageTop } from '../components/Frame'
 import { KitPicker } from '../components/KitPicker'
 import { Marker } from '../components/Marker'
@@ -14,7 +15,7 @@ import { SheetFields } from '../components/SheetFields'
 import { CaptainFields } from '../components/CaptainFields'
 import { nextOnEnter } from '../components/TextInput'
 import { api, ApiError, message, server } from '../lib/api'
-import { copyText, ownEntry } from '../lib/browser'
+import { ownEntry } from '../lib/browser'
 import { toDraft } from '../lib/draft'
 import { useTitle, useTournament } from '../lib/tournament'
 import './entry.css'
@@ -147,43 +148,22 @@ function Payment({ entry, link, fresh }: { entry: EntryData; link: string; fresh
 }
 
 function KeepLink({ link, emailOn }: { link: string; emailOn: boolean }) {
-  const [copied, copy] = useCopy(`${server.origin}/entry/${link}`)
   return (
     <div className="keep">
       <p>
         <strong>Keep the link to this page.</strong> It is how you get back to your entry.{emailOn && ' We have emailed it to you too.'}
       </p>
-      <button type="button" className="btn line small" onClick={copy}>
-        {copied || 'Copy link'}
-      </button>
+      <CopyButton link label="Copy link" text={`${server.origin}/entry/${link}`} />
     </div>
   )
 }
 
-/** Copies text and says how it went for a moment. */
-function useCopy(text: string): [state: string, copy: () => void] {
-  const [state, setState] = useState('')
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const copy = async () => {
-    setState((await copyText(text)) ? 'Copied' : 'Press and hold to copy')
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setState(''), 2500)
-  }
-  return [state, () => void copy()]
-}
-
 function CopyRow({ label, value, copy }: { label: string; value: string; copy?: string }) {
-  const [state, doCopy] = useCopy(copy ?? '')
   return (
     <div>
       <dt>{label}</dt>
       <dd>{value}</dd>
-      {copy && (
-        <button type="button" className="btn line small" onClick={doCopy} aria-label={state ? undefined : `Copy ${label}`}>
-          {state || 'Copy'}
-        </button>
-      )}
+      {copy && <CopyButton label="Copy" name={`Copy ${label}`} text={copy} />}
     </div>
   )
 }

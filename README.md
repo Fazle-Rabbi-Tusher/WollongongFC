@@ -36,7 +36,7 @@ For a mailbox that is not Gmail, also set `SMTP_HOST`, and `SMTP_PORT` if it is 
 
 | Tab | What you do there |
 | --- | --- |
-| **Teams** | Check your bank for each payment reference and mark the team as paid. It then appears on the public site. Add teams by hand, edit any detail, text or email captains, download everything as a spreadsheet. |
+| **Teams** | Check your bank for each payment reference and mark the team as paid. It then appears on the public site. Copy the sign-up link to send to teams. Add teams by hand, edit any detail, text or email captains, download everything as a spreadsheet. |
 | **Draw** | Choose 1 to 8 groups. Draw at random or place teams yourself. Create the group matches and the knockouts, with your kick-off times and pitches. |
 | **Matches** | Enter scores as they happen. The table updates by itself and winners move into the next round. Move every remaining kick-off if you run late. |
 | **Settings** | PayID, prices, places, squad sizes, date, venue, prizes, home page text, contacts and email alerts. |

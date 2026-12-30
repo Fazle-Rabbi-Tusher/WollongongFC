@@ -277,6 +277,14 @@ describe('the organiser area', () => {
     expect((await call('GET', `/api/entry/${key}`)).status).toBe(404)
   })
 
+  it('marks a team as paid even when the storage list skips it for a moment', async () => {
+    await register()
+    await signIn()
+    const { id } = (await organiser()).teams[0]!
+    store = { ...store, list: async () => [] }
+    expect((await call('PATCH', `/api/organiser/teams/${id}`, { status: 'confirmed' })).status).toBe(200)
+  })
+
   it('adds a team that signed up some other way, for the captain to finish', async () => {
     await signIn()
     const wrong = await call<{ fields: object }>('POST', '/api/organiser/teams', { sheet: {}, captain: { mobile: '12' } })

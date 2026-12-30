@@ -12,7 +12,7 @@ export function TablePage() {
   const rule = whoGoesThrough(groups, settings.knockout)
   return (
     <>
-      <PageTop title="Table" />
+      <PageTop title="Table" share />
       <main id="main" className="section wrap">
         {failed ? (
           <LoadFailed what="The table" />

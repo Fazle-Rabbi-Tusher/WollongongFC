@@ -10,7 +10,7 @@ export function Teams() {
   const { teams, held, open, canRegister, ready, failed } = useTournament()
   return (
     <>
-      <PageTop title="Teams" />
+      <PageTop title="Teams" share />
       <main id="main" className="section wrap">
         {failed && <LoadFailed what="The teams" />}
         {ready && (

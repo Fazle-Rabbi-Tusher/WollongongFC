@@ -1,0 +1,39 @@
+/* Both faces share one spot, so the button keeps its size when it turns to "Copied". */
+button.copy {
+  display: inline-grid;
+  place-items: center;
+}
+button.copy.link {
+  justify-items: start;
+}
+.copy-face {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: inherit;
+}
+.copy[data-copied='true'] > :first-child,
+.copy[data-copied='false'] > :last-child {
+  visibility: hidden;
+}
+.copy svg {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+/* Takes a line of its own, whatever kind of row the button sits in. */
+.copy-by-hand {
+  display: block;
+  margin-top: 8px;
+  flex: 1 0 100%;
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.copy-by-hand strong {
+  -webkit-user-select: all;
+  user-select: all;
+}

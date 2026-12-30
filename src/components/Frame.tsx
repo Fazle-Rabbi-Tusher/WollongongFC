@@ -2,8 +2,10 @@ import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { formatDate, formatTimeRange } from '../../shared/format'
 import { Crest } from '../art/Crest'
+import { server } from '../lib/api'
 import { ownEntry } from '../lib/browser'
 import { useTournament } from '../lib/tournament'
+import { CopyButton } from './CopyButton'
 import './frame.css'
 
 /** The turf at the top of every page, with the navigation on it. */
@@ -45,14 +47,27 @@ export function Top({ children, className = '' }: { children: ReactNode; classNa
   )
 }
 
+interface PageTopProps {
+  title: string
+  /** Adds a button that copies this page's address. Leave it off private pages. */
+  share?: boolean
+  children?: ReactNode
+}
+
 /** The top of an inner page: a big title with the poster's white line running past it. */
-export function PageTop({ title, children }: { title: string; children?: ReactNode }) {
+export function PageTop({ title, share = false, children }: PageTopProps) {
+  const { pathname } = useLocation()
   return (
     <Top className="page-top">
       <div className="page-line" aria-hidden="true" />
       <div className="wrap page-title">
         <h1 className="title">{title}</h1>
         {children && <div className="page-intro">{children}</div>}
+        {share && (
+          <div className="page-share">
+            <CopyButton link label="Copy link" text={server.origin + pathname} />
+          </div>
+        )}
       </div>
     </Top>
   )

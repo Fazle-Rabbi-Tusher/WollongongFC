@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { formatDate, formatTimeRange, money } from '../../shared/format'
 import { FORMATION_IDS, FORMATIONS } from '../../shared/formations'
@@ -11,12 +11,14 @@ import { HeroBall } from '../art/HeroBall'
 import { Kit } from '../art/Kit'
 import { HOUSE_KEEPER, HOUSE_KIT } from '../art/kits'
 import { Trophy } from '../art/Trophy'
+import { CopyButton } from '../components/CopyButton'
 import { FormationPicker } from '../components/FormationPicker'
 import { Top } from '../components/Frame'
 import { LoadFailed } from '../components/LoadFailed'
 import { Marker } from '../components/Marker'
 import { MatchList } from '../components/Matches'
 import { Standings } from '../components/Standings'
+import { server } from '../lib/api'
 import { useTitle, useTournament } from '../lib/tournament'
 import './home.css'
 
@@ -79,23 +81,30 @@ function Hero() {
 /** The sign-up button with today's price, or why it is not there. */
 function EntryOffer() {
   const { settings, matches, price, open, canRegister } = useTournament()
+  const copy = <CopyButton link label="Copy link" text={`${server.origin}/`} className="btn line" />
   if (!canRegister) {
     return (
       <>
-        {matches.length > 0 && (
-          <Link to="/fixtures" className="btn hero-cta">
-            Fixtures and results
-          </Link>
-        )}
+        <div className="hero-actions">
+          {matches.length > 0 && (
+            <Link to="/fixtures" className="btn hero-cta">
+              Fixtures and results
+            </Link>
+          )}
+          {copy}
+        </div>
         <p className="offer">{open === 0 ? `All ${settings.maxTeams} places are taken.` : 'Registration is closed.'}</p>
       </>
     )
   }
   return (
     <>
-      <Link to="/register" className="btn hero-cta">
-        Register your team
-      </Link>
+      <div className="hero-actions">
+        <Link to="/register" className="btn hero-cta">
+          Register your team
+        </Link>
+        {copy}
+      </div>
       {price.amount !== null && (
         <p className="offer">
           <strong>{money(price.amount)} per team</strong>
@@ -121,6 +130,9 @@ function useChampions() {
   const id = side ? resolve(final[side]) : league ? resolve({ teamId: null, label: '1st place' }) : null
   return teams.find((team) => team.id === id)
 }
+
+/** Sets a longer amount smaller, so it takes the room of one with `room` characters. */
+const fit = (amount: string, room: number) => ({ '--fit': Math.min(1, room / amount.length) }) as CSSProperties
 
 function Prizes() {
   const { settings, ready } = useTournament()
@@ -152,7 +164,7 @@ function Prizes() {
           {prizeWinner !== null && (
             <div className="first">
               <dt>Winners take the trophy and</dt>
-              <dd>
+              <dd style={fit(money(prizeWinner), 6)}>
                 {money(prizeWinner)}
                 {star}
               </dd>
@@ -161,7 +173,7 @@ function Prizes() {
           {prizeRunnerUp !== null && (
             <div>
               <dt>Runners-up take</dt>
-              <dd>
+              <dd style={fit(money(prizeRunnerUp), 4)}>
                 {money(prizeRunnerUp)}
                 {star}
               </dd>

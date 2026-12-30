@@ -45,7 +45,7 @@ export function Team() {
 
   return (
     <>
-      <PageTop title={team.name}>
+      <PageTop title={team.name} share>
         {team.group && <p>Group {team.group}</p>}
       </PageTop>
       <main id="main" className="wrap section team-page">

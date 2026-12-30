@@ -59,11 +59,18 @@
   font-size: 0.8em;
   margin-top: 4px;
 }
-.hero-cta {
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+.hero-actions .btn {
   min-height: 60px;
+}
+.hero-cta {
   padding-inline: 28px;
   font-size: 19px;
-  margin-top: 6px;
 }
 .offer {
   font-size: 17px;
@@ -109,8 +116,35 @@
   .hero-facts[data-ready='false'] .btn {
     visibility: hidden;
   }
-  .hero-cta {
+  .hero-actions {
     justify-self: stretch;
+    gap: 10px;
+  }
+  .hero-cta {
+    flex: 1;
+  }
+  /* Beside the main button there is only room for the icon. */
+  .hero-cta + .copy {
+    position: relative;
+    width: 60px;
+    padding: 0;
+  }
+  .hero-cta + .copy svg {
+    width: 28px;
+    height: 28px;
+  }
+  .hero-cta + .copy .copy-face span {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    padding: 7px 12px;
+    background: var(--deep);
+    color: var(--white);
+    font-size: 15px;
+  }
+  .hero-cta + .copy > :first-child span {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 
@@ -142,12 +176,12 @@
   text-wrap: balance;
 }
 .prizes dd {
-  font: 900 clamp(64px, 11vw, 148px) / 0.84 var(--display);
+  font: 900 calc(var(--fit) * clamp(64px, 11vw, 148px)) / 0.84 var(--display);
   margin-top: 10px;
   white-space: nowrap;
 }
 .prizes .first dd {
-  font-size: clamp(94px, 16vw, 214px);
+  font-size: calc(var(--fit) * clamp(94px, 16vw, 214px));
 }
 .prizes sup {
   font-size: 0.5em;
@@ -188,7 +222,7 @@
     display: contents;
   }
   .prizes .first dd {
-    font-size: clamp(76px, 23.5vw, 150px);
+    font-size: calc(var(--fit) * clamp(60px, min(23.5vw, 39.5vw - 62px), 150px));
   }
   .prizes dl > div:not(.first) {
     grid-column: 1 / -1;

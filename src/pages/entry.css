@@ -50,9 +50,6 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.payment .btn {
-  min-width: 84px;
-}
 .payment > p {
   max-width: 62ch;
 }

@@ -7,8 +7,6 @@ interface Organiser {
   data: OrganiserData
   /** Sends a change, then refreshes. Reports a failure and rethrows it, so forms stay open. */
   send: <T>(method: string, path: string, body?: unknown, done?: string) => Promise<T>
-  /** Shows a short message at the bottom of the screen. */
-  say: (text: string, bad?: boolean) => void
 }
 
 const Context = createContext<Organiser | null>(null)
@@ -34,6 +32,7 @@ export function OrganiserProvider({ signIn, children }: Props) {
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
+  /** Shows a short message at the bottom of the screen. */
   const say = useCallback((text: string, bad = false) => {
     clearTimeout(timer.current)
     setNotice({ text, bad })
@@ -77,7 +76,6 @@ export function OrganiserProvider({ signIn, children }: Props) {
     () =>
       data && {
         data,
-        say,
         send: async <T,>(method: string, path: string, body?: unknown, done?: string) => {
           try {
             const answer = await api<T>(method, `organiser/${path}`, body)

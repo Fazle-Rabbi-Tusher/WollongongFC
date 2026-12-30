@@ -16,7 +16,7 @@ export function Fixtures() {
     .filter(({ list }) => list.length)
   return (
     <>
-      <PageTop title="Fixtures" />
+      <PageTop title="Fixtures" share />
       <main id="main" className="section wrap stack">
         {stages.map(({ stage, list }) => (
           <section key={stage} aria-label={PLURALS[stage]}>

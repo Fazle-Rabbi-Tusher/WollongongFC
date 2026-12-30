@@ -311,8 +311,12 @@ export function createApi({ store, password, mailer, now = () => new Date(), pur
   }
 
   async function changeTeam(id: string, request: Request, call: Call): Promise<Response> {
-    const [body, settings, teams] = await Promise.all([readBody(request), readSettings(), readTeams()])
-    const before = teams.find((team) => team.id === id)
+    const [body, settings, teams, before] = await Promise.all([
+      readBody(request),
+      readSettings(),
+      readTeams(),
+      store.get<Registration>(`teams/${id}`),
+    ])
     if (!before) throw new Refused(404, 'That team no longer exists.')
 
     const errors: Errors = {}

@@ -7,11 +7,11 @@ import type { Captain, Registration, RegistrationStatus, Settings } from '../../
 import { nameKey, type Errors } from '../../shared/validation'
 import { Kit } from '../art/Kit'
 import { CaptainFields } from '../components/CaptainFields'
+import { CopyButton } from '../components/CopyButton'
 import { KitPicker } from '../components/KitPicker'
 import { SheetFields } from '../components/SheetFields'
 import { nextOnEnter, TextInput } from '../components/TextInput'
 import { ApiError, server } from '../lib/api'
-import { copyText } from '../lib/browser'
 import { emptyDraft, toDraft } from '../lib/draft'
 import { ActionButton } from './ActionButton'
 import { useOrganiser } from './context'
@@ -60,6 +60,9 @@ export function Teams() {
             <button type="button" className="btn line small" onClick={() => download('teams.csv', squadsCsv(teams))}>
               Download spreadsheet
             </button>
+          )}
+          {settings.registrationOpen && open > 0 && (
+            <CopyButton link label="Copy sign-up link" text={`${server.origin}/register`} />
           )}
         </div>
       </div>
@@ -158,7 +161,7 @@ interface TeamRowProps {
 }
 
 function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
-  const { data, send, say } = useOrganiser()
+  const { data, send } = useOrganiser()
   const [open, setOpen] = useState(startOpen)
   const details = useId()
   const { sheet, captain, status } = team
@@ -219,9 +222,7 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
                     Email the payment details
                   </a>
                 )}
-                <button type="button" className="link" onClick={async () => say((await copyText(text)) ? 'Payment message copied.' : text)}>
-                  Copy the payment message
-                </button>
+                <CopyButton label="Copy the payment message" text={text} className="link" />
               </p>
             )}
             <NoteField team={team} />
@@ -229,13 +230,7 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
               <button type="button" className="btn small" onClick={onEdit}>
                 Edit team
               </button>
-              <button
-                type="button"
-                className="btn line small"
-                onClick={async () => say((await copyText(entryLink(team))) ? 'Captain’s link copied.' : entryLink(team))}
-              >
-                Copy captain&rsquo;s link
-              </button>
+              <CopyButton link label="Copy captain’s link" text={entryLink(team)} />
               {status === 'confirmed' && (
                 <ActionButton className="btn line small" onAct={change({ status: 'pending' }, `${sheet.teamName} is waiting for payment again.`)}>
                   Not paid after all

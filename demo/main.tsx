@@ -98,6 +98,13 @@ function Preview({ cups, kept, hot }: PreviewProps) {
   useEffect(() => {
     // The page a preview is shown in cannot save files.
     HTMLAnchorElement.prototype.click = () => setNote('The spreadsheet downloads on the real site.')
+    const onClick = ({ target }: MouseEvent) => {
+      if (/link/i.test((target as Element).closest('.copy')?.textContent ?? '')) {
+        setNote(`On the real site, the link has your own address in place of ${new URL(server.origin).host}.`)
+      }
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
   }, [])
   useEffect(() => {
     if (!note) return

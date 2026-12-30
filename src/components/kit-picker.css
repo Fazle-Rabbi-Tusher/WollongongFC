@@ -109,3 +109,11 @@
     width: 34px;
   }
 }
+@media (max-width: 370px) {
+  .swatches {
+    grid-template-columns: repeat(4, 38px);
+  }
+  .swatches span {
+    height: 38px;
+  }
+}
