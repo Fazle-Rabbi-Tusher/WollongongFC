@@ -11,6 +11,8 @@ export interface Kit {
 }
 
 export interface Player {
+  /** Set by the server, so goals stay with a player whose name is corrected. Empty on a sheet that has not been saved yet. */
+  id: string
   name: string
   number: number | null
 }
@@ -62,6 +64,34 @@ export interface Side {
   label: string
 }
 
+/** A player, named as they were at the time, in case they leave the team sheet later. */
+export interface PlayerRef {
+  id: string
+  teamId: string
+  name: string
+}
+
+export interface Goal {
+  /** Null while nobody has said who scored. "own" is an own goal by the other team. */
+  by: PlayerRef | 'own' | null
+  assist: PlayerRef | null
+}
+
+/** What one team's players did in a match. */
+export interface SideReport {
+  /** In the order they went in. Can be shorter than the score, never longer. */
+  goals: Goal[]
+  yellow: PlayerRef[]
+  red: PlayerRef[]
+}
+
+/** Who scored, who was booked and who played best. Organisers can leave out any of it. */
+export interface Report {
+  home: SideReport
+  away: SideReport
+  best: PlayerRef | null
+}
+
 export interface Match {
   id: string
   /** Order of creation. Numbers the knockouts: "Semi-final 1" is the first semi. */
@@ -79,7 +109,12 @@ export interface Match {
   awayPens: number | null
   /** True at full time. Only finished group matches count in the table. */
   final: boolean
+  /** Missing until somebody adds to it. */
+  report?: Report
 }
+
+/** The lists on the Stats page. */
+export type StatId = 'goals' | 'assists' | 'best' | 'cleanSheets' | 'teamGoals' | 'cards'
 
 export type KnockoutSize = 0 | 2 | 4 | 8
 
@@ -106,6 +141,8 @@ export interface Settings {
   groups: number
   /** How many teams reach the knockouts: 8 starts with quarter-finals, 0 means there are none. */
   knockout: KnockoutSize
+  /** The lists on the Stats page. The score cards ask only for what these need. */
+  stats: StatId[]
   /** About the day, for the home page. The first paragraph shows larger. */
   info: string
   contactEmail: string

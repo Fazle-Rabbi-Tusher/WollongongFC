@@ -1,4 +1,4 @@
-import type { FormationId, Line } from './types'
+import type { FormationId, Line, Player, TeamSheet } from './types'
 
 export interface Spot {
   code: string
@@ -96,6 +96,12 @@ export const LINE_NAMES: Record<Line, string> = {
   MID: 'Midfielder',
   FWD: 'Forward',
 }
+
+/** Everyone on a team sheet, starters first. */
+export const squadOf = ({ starters, subs }: Pick<TeamSheet, 'starters' | 'subs'>): Player[] => [
+  ...starters.filter((player) => player !== null),
+  ...subs,
+]
 
 export const isFormation = (value: unknown): value is FormationId =>
   typeof value === 'string' && Object.hasOwn(FORMATIONS, value)

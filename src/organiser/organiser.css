@@ -48,6 +48,8 @@
   color: var(--ink);
 }
 .desk {
+  /* The menu here does not follow along. */
+  --bar: 0px;
   padding-block: clamp(28px, 4vw, 48px) 120px;
 }
 .desk .title {
@@ -492,6 +494,81 @@ select[aria-busy='true'] {
 .stepper.small output {
   font-size: 24px;
 }
+/* Who scored, under the team that scored. */
+.score-scorers {
+  grid-column: 2 / -1;
+  margin-top: -8px;
+  color: var(--soft);
+}
+.goal-rows {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  counter-reset: goal;
+}
+.goal-rows li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  counter-increment: goal;
+}
+.goal-rows .set-up {
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr);
+}
+.goal-rows li::before {
+  content: counter(goal);
+  text-align: center;
+  font: 900 20px/1 var(--display);
+}
+.goal-rows select,
+.score-more select {
+  padding-inline: 10px;
+  font-size: 16px;
+}
+.goal-rows .unnamed select {
+  color: var(--soft);
+}
+.score-more summary {
+  padding-block: 10px;
+  color: var(--blue);
+  font-weight: 700;
+  cursor: pointer;
+}
+.score-more small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.score-more > div {
+  display: grid;
+  gap: 18px;
+  padding: 14px 14px 16px;
+  background: var(--tint);
+}
+.booked {
+  display: grid;
+  gap: 4px;
+}
+.booked li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.booked .card-mark,
+.card-buttons .card-mark {
+  width: 16px;
+  height: 22px;
+  border-radius: 2px;
+}
+.card-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
 .score-act {
   display: flex;
   align-items: center;
@@ -559,6 +636,12 @@ select[aria-busy='true'] {
   gap: 20px clamp(20px, 4vw, 48px);
   padding-top: 18px;
   border-top: 4px solid var(--ink);
+}
+.checks {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 0 24px;
 }
 .settings-fields > .wide,
 .settings-fields > .check {

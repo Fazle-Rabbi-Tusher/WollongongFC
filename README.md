@@ -2,7 +2,7 @@
 
 The website for a 7-a-side football tournament, live at [wollongongfc.netlify.app](https://wollongongfc.netlify.app).
 
-- **Public site:** table, fixtures, results, and every team with its players on a pitch.
+- **Public site:** table, fixtures, results, top scorers and other stats, and every team with its players on a pitch.
 - **Captains:** register a team, get the payment details and a reference, and change the team sheet later from their own private link.
 - **Organisers:** a password-protected area at `/organiser` to check payments, make the draw, enter scores and change the settings.
 
@@ -37,8 +37,8 @@ A mailbox that is not Gmail goes in Netlify instead. Under **Project configurati
 | --- | --- |
 | **Teams** | Check your bank for each payment reference and mark the team as paid. It then appears on the public site. Share the sign-up link with teams. Add teams by hand, edit any detail, text or email captains, download everything as a spreadsheet. |
 | **Draw** | Choose 1 to 8 groups. Draw at random or place teams yourself. Create the group matches and the knockouts, with your kick-off times and pitches. |
-| **Matches** | Enter scores as they happen. The table updates by itself and winners move into the next round. Move every remaining kick-off if you run late. |
-| **Settings** | PayID and bank account, prices, places, squad sizes, date, venue, prizes, home page text, contacts, game rules, terms and conditions, and email. |
+| **Matches** | Enter scores as they happen. The table updates by itself and winners move into the next round. Choose who scored, who set it up, who got a card and who played best, and the Stats page counts them. Move every remaining kick-off if you run late. |
+| **Settings** | PayID and bank account, prices, places, squad sizes, date, venue, prizes, home page text, which stats to keep, contacts, game rules, terms and conditions, and email. |
 
 Good to know:
 
@@ -46,11 +46,13 @@ Good to know:
 - The price is fixed when a team registers. Changing prices later does not change what registered teams owe.
 - If a captain's email does not go through, their team says so on the Teams tab, and you can send it again from there.
 - Captains can edit their team sheet until the day before the event.
+- Naming scorers is optional and can wait until after full time. The score and the table never depend on it.
+- Goals stay with a player when you correct their name on the Teams tab. Put a different name there and that player starts from zero.
 - Download the spreadsheet now and then. It is your backup.
 
 ## Privacy
 
-Captains' emails and mobiles, payment references and notes only appear in the organiser area and in organiser emails. Player names, shirt numbers and positions are public once a team is paid. Only a captain who has registered sees the PayID or bank account.
+Captains' emails and mobiles, payment references and notes only appear in the organiser area and in organiser emails. Player names, shirt numbers, positions, goals and cards are public once a team is paid. Only a captain who has registered sees the PayID or bank account.
 
 The Gmail app password is kept in the site's private storage, and the organiser area never shows it again. Delete it in Google to cut the site off.
 
@@ -71,7 +73,7 @@ npm run demo           # a click-through preview with made-up teams, in dist-dem
 
 | Folder | Holds |
 | --- | --- |
-| `shared/` | Tournament rules: tables, draw, schedule, knockouts, prices, validation. Used by the site and the server. |
+| `shared/` | Tournament rules: tables, draw, schedule, knockouts, stats, prices, validation. Used by the site and the server. |
 | `server/` | The private server: registrations, sign-in, storage, email. |
 | `netlify/functions/` | Connects the server to Netlify. |
 | `src/` | The site. `src/organiser/` is the organiser area, `src/art/` the drawings. |
@@ -81,4 +83,4 @@ Only the live site uses the real storage. Netlify previews and local runs have t
 
 ## Credits
 
-Type is [Archivo](https://github.com/Omnibus-Type/Archivo) under the SIL Open Font License, cut down to the characters the site needs. See `src/fonts/OFL.txt`. The crest was redrawn from the event poster.
+Type is [Archivo](https://github.com/Omnibus-Type/Archivo) under the SIL Open Font License, cut down to the characters the site needs. Rarer accented letters are in files of their own, which a browser only fetches for a name that has them. See `src/fonts/OFL.txt`. The crest was redrawn from the event poster.

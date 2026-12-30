@@ -113,6 +113,16 @@
   font-size: 15px;
   color: var(--soft);
 }
+.squad-record {
+  display: block;
+  margin-top: 1px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--blue);
+}
+.squad-record::first-letter {
+  text-transform: uppercase;
+}
 .team-matches,
 .team-back {
   grid-column: 1 / -1;

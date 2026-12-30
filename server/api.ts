@@ -1,4 +1,5 @@
 import { priceAt } from '../shared/fees'
+import { squadOf } from '../shared/formations'
 import { isTime, sydneyDate } from '../shared/format'
 import { addMinutes, GROUP_NAMES, STAGE_NAMES } from '../shared/schedule'
 import { publicSettings, withDefaults } from '../shared/settings'
@@ -16,6 +17,7 @@ import type {
   Settings,
   Side,
   Stage,
+  TeamSheet,
 } from '../shared/types'
 import {
   clean,
@@ -29,6 +31,7 @@ import {
 } from '../shared/validation'
 import { createSession, passwordMatches, sessionIsValid, sha256 } from './auth'
 import { captainMail, confirmedMail, mailProblem, organiserMail, testMail, type Mail, type Mailer } from './mail'
+import { identify, publicReport, readReport, withPlayerIds } from './players'
 import type { Store } from './store'
 
 export interface Deps {
@@ -100,7 +103,7 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
   const readAll = async <T>(prefix: string) =>
     (await Promise.all((await store.list(prefix)).map((key) => store.get<T>(key)))).filter((item) => item !== null)
   const readTeams = async () =>
-    (await readAll<Registration>('teams/')).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    (await readAll<Registration>('teams/')).map(withPlayerIds).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   const readMatches = async () => (await readAll<Match>('matches/')).sort((a, b) => a.seq - b.seq)
   const idFor = async (key: string) => (await sha256(key)).slice(0, 12)
 
@@ -108,14 +111,13 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
 
   async function tournament(): Promise<Response> {
     const [settings, teams, matches] = await Promise.all([readSettings(), readTeams(), readMatches()])
+    const confirmed = teams.filter((team) => team.status === 'confirmed')
+    const shown = new Set(confirmed.map((team) => team.id))
     const data: PublicData = {
       settings: publicSettings(settings),
-      teams: teams
-        .filter((team) => team.status === 'confirmed')
-        .map(publicTeam)
-        .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })),
+      teams: confirmed.map(publicTeam).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })),
       held: teams.filter((team) => team.status === 'pending').length,
-      matches,
+      matches: matches.map((match) => ({ ...match, report: publicReport(match.report, shown) })),
     }
     return json(data, 200, {
       'Cache-Control': 'public, max-age=0, must-revalidate',
@@ -173,7 +175,7 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
       confirmedAt: null,
       amountDue: priceAt(settings, now()).amount,
       captain,
-      sheet,
+      sheet: identify(sheet),
       group: null,
       note: '',
     }
@@ -266,6 +268,9 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
     return team
   }
 
+  /** A new team sheet, on which players who stay keep their goals. */
+  const resheet = (team: Registration, sheet: TeamSheet) => identify(sheet, squadOf(withPlayerIds(team).sheet))
+
   const canEdit = (team: Registration, settings: Settings) =>
     team.status !== 'withdrawn' && (!settings.date || sydneyDate(now()) < settings.date)
 
@@ -297,7 +302,7 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
       ...current,
       captain,
       // The team name stays as the organisers have it.
-      sheet: { ...sheet, teamName: current.sheet.teamName },
+      sheet: resheet(current, { ...sheet, teamName: current.sheet.teamName }),
       updatedAt: now().toISOString(),
     }))
     call.waitUntil(purge())
@@ -398,6 +403,7 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
     const saved = await store.update<Registration>(`teams/${id}`, (current) => ({
       ...current,
       ...change,
+      sheet: change.sheet ? resheet(current, change.sheet) : current.sheet,
       updatedAt: now().toISOString(),
     }))
     if (!saved) throw new Refused(404, 'That team no longer exists.')
@@ -438,7 +444,8 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
     return json(saved.filter(Boolean))
   }
 
-  function readMatch(input: unknown, teamIds: Set<string>, current?: Match): Omit<Match, 'id' | 'seq'> {
+  function readMatch(input: unknown, teams: Registration[], current?: Match): Omit<Match, 'id' | 'seq'> {
+    const teamIds = new Set(teams.map((team) => team.id))
     const raw = { ...current, ...(input as object) } as Record<string, unknown>
     if (typeof raw.stage !== 'string' || !Object.hasOwn(STAGE_NAMES, raw.stage)) throw new Refused(400, 'Unknown stage.')
     const side = (value: unknown): Side => {
@@ -473,12 +480,12 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
       homePens: knockout ? score(raw.homePens) : null,
       awayPens: knockout ? score(raw.awayPens) : null,
       final: raw.final === true,
+      report: readReport(raw.report, { home, away, homeScore, awayScore }, teams, current?.report),
     }
   }
 
   async function addMatches(request: Request): Promise<Response> {
     const [body, teams, existing] = await Promise.all([readBody(request), readTeams(), readMatches()])
-    const teamIds = new Set(teams.map((team) => team.id))
     const replaced = existing.filter(
       (match) =>
         (body.replace === 'group' && match.stage === 'group') || (body.replace === 'knockout' && match.stage !== 'group'),
@@ -489,7 +496,7 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
     const added = drafts.map((draft, i): Match => ({
       id: crypto.randomUUID().slice(0, 13),
       seq: first + i,
-      ...readMatch(draft, teamIds),
+      ...readMatch(draft, teams),
     }))
     await Promise.all([
       ...replaced.map((match) => store.remove(`matches/${match.id}`)),
@@ -525,11 +532,10 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
 
   async function changeMatch(id: string, request: Request): Promise<Response> {
     const [body, teams] = await Promise.all([readBody(request), readTeams()])
-    const teamIds = new Set(teams.map((team) => team.id))
     const saved = await store.update<Match>(`matches/${id}`, (current) => ({
       id: current.id,
       seq: current.seq,
-      ...readMatch(body, teamIds, current),
+      ...readMatch(body, teams, current),
     }))
     if (!saved) throw new Refused(404, 'That match no longer exists.')
     return json(saved)

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createApi } from '../server/api'
 import type { Mail, Mailer } from '../server/mail'
 import { memoryStore, type Store } from '../server/store'
-import type { Entry, Mailbox, Match, OrganiserData, PublicData, Registration, Settings } from '../shared/types'
+import { leaders } from '../shared/stats'
+import type { Entry, Mailbox, Match, OrganiserData, PublicData, Registration, Report, Settings, TeamSheet } from '../shared/types'
 import { entry } from './fixtures'
 
 const PASSWORD = 'correct horse battery'
@@ -215,7 +216,7 @@ describe('what the public can see', () => {
     data = await publicData()
     expect(data.held).toBe(0)
     expect(data.teams[0]).toMatchObject({ name: 'Coastal Kings', formation: '2-3-1' })
-    expect(data.teams[0]!.starters[0]).toEqual({ name: 'Ana Ruiz', number: 1, captain: true })
+    expect(data.teams[0]!.starters[0]).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{13}$/), name: 'Ana Ruiz', number: 1, captain: true })
 
     const all = JSON.stringify(data)
     for (const secret of ['ana@example.com', '0412', key, ...Object.values(secrets), 'sender@example.com', 'abcdabcd', 'WFC-']) {
@@ -463,6 +464,143 @@ describe('the organiser area', () => {
     expect((await call('POST', '/api/organiser/test-email', {})).data.error).toBe('The mail server did not answer. Wait a minute, then try again.')
     mailer = null
     expect((await call('POST', '/api/organiser/test-email', {})).status).toBe(409)
+  })
+})
+
+describe('who scored', () => {
+  let home: Registration
+  let away: Registration
+  let match: Match
+  const patch = async (body: object) => {
+    const { status, data } = await call<Match>('PATCH', `/api/organiser/matches/${match.id}`, body)
+    expect(status).toBe(200)
+    return data
+  }
+  const ref = (team: Registration, index: number) => {
+    const { id, name } = team.sheet.starters[index]!
+    return { id, name, teamId: team.id }
+  }
+  const goals = (...list: object[]) => ({ goals: list, yellow: [], red: [] })
+  const resave = (team: Registration, change: (sheet: TeamSheet) => void) => {
+    const sheet = structuredClone(team.sheet)
+    change(sheet)
+    return call<Registration>('PATCH', `/api/organiser/teams/${team.id}`, { sheet })
+  }
+
+  beforeEach(async () => {
+    for (const name of ['One', 'Two']) await register(name)
+    await signIn()
+    const { teams } = await organiser()
+    ;[home, away] = teams as [Registration, Registration]
+    for (const { id } of teams) await call('PATCH', `/api/organiser/teams/${id}`, { status: 'confirmed' })
+    const draft = { stage: 'group', group: 'A', home: { teamId: home.id, label: '' }, away: { teamId: away.id, label: '' }, time: '10:00', pitch: '' }
+    match = (await call<Match[]>('POST', '/api/organiser/matches', { matches: [draft] })).data[0]!
+    await patch({ homeScore: 0, awayScore: 0 })
+  })
+
+  it('gives every player an id of their own', async () => {
+    const ids = [home, away].flatMap(({ sheet }) => [...sheet.starters, ...sheet.subs]).map((player) => player!.id)
+    expect(new Set(ids).size).toBe(16)
+    expect(match).not.toHaveProperty('report')
+  })
+
+  it('takes the player from the team sheet, not from what it is sent', async () => {
+    const forged = { ...ref(home, 6), name: 'Someone Else', teamId: 'nowhere' }
+    const saved = await patch({
+      homeScore: 1,
+      report: { home: { ...goals({ by: forged, assist: null }), yellow: [forged, { id: 'nobody' }, null], red: 'x' }, best: forged },
+    })
+    expect(saved.report).toEqual({
+      home: { goals: [{ by: ref(home, 6), assist: null }], yellow: [ref(home, 6)], red: [] },
+      away: { goals: [], yellow: [], red: [] },
+      best: ref(home, 6),
+    })
+  })
+
+  it('refuses goals that cannot be right', async () => {
+    const [scorer, other, opponent] = [ref(home, 5), ref(home, 6), ref(away, 5)]
+    const saved = await patch({
+      homeScore: 4,
+      report: {
+        home: goals(
+          { by: scorer, assist: scorer },
+          { by: opponent, assist: null },
+          { by: 'own', assist: other },
+          { by: null, assist: other },
+          { by: scorer, assist: other },
+        ),
+      },
+    })
+    expect(saved.report!.home.goals).toEqual([
+      { by: scorer, assist: null },
+      { by: null, assist: null },
+      { by: 'own', assist: null },
+      { by: null, assist: null },
+    ])
+  })
+
+  it('saves each part by itself, so two people can fill in one match', async () => {
+    await patch({ homeScore: 1, awayScore: 1, report: { home: goals({ by: ref(home, 6), assist: ref(home, 5) }) } })
+    await patch({ report: { away: goals({ by: ref(away, 6), assist: null }) } })
+    const { report, final } = await patch({ homeScore: 1, awayScore: 1, final: true })
+    expect(final).toBe(true)
+    expect(report).toMatchObject({ home: { goals: [{ by: ref(home, 6), assist: ref(home, 5) }] }, away: { goals: [{ by: ref(away, 6) }] } })
+  })
+
+  it('drops the last goal with the score, and everything once the score is cleared', async () => {
+    await patch({ homeScore: 2, report: { home: goals({ by: ref(home, 6), assist: null }, { by: ref(home, 5), assist: null }), best: ref(home, 6) } })
+    expect((await patch({ homeScore: 1 })).report!.home.goals).toEqual([{ by: ref(home, 6), assist: null }])
+    expect(await patch({ homeScore: null, awayScore: null })).not.toHaveProperty('report')
+    expect(await patch({ homeScore: 0, awayScore: 0 })).not.toHaveProperty('report')
+  })
+
+  it('keeps goals with a player whose details are corrected, and not with a new player', async () => {
+    await patch({ homeScore: 3, report: { home: goals(...[6, 5, 4].map((i) => ({ by: ref(home, i), assist: null }))) } })
+    const { data } = await resave(home, ({ starters }) => {
+      starters[6] = { ...starters[6]!, name: 'Augustus Hale', number: 20 }
+      starters[5] = { ...starters[5]!, name: 'Fin Ortiz' }
+      starters[4] = { ...starters[4]!, name: 'Zoe Quinn' }
+      ;[starters[1], starters[5]] = [starters[5]!, starters[1]!]
+    })
+    const [was, now] = [home.sheet.starters, data.sheet.starters]
+    // "Fin" for "Finn" is the same person, now at the back. "Augustus" and "Zoe" could be anybody.
+    expect(now[1]).toMatchObject({ id: was[5]!.id, name: 'Fin Ortiz' })
+    expect(now[5]!.id).toBe(was[1]!.id)
+    expect(was.map((player) => player!.id)).not.toContain(now[4]!.id)
+
+    const { teams, matches } = await publicData()
+    expect(leaders('goals', teams, matches).map((row) => [row.name, row.player?.name])).toEqual([
+      ['Eli Ward', undefined],
+      ['Fin Ortiz', 'Fin Ortiz'],
+      ['Gus Hale', undefined],
+    ])
+  })
+
+  it('works for teams that registered before players had ids', async () => {
+    const strip = <T extends object>(player: T | null) => player && { ...player, id: undefined }
+    const { starters, subs } = home.sheet
+    await store.set(`teams/${home.id}`, { ...home, sheet: { ...home.sheet, starters: starters.map(strip), subs: subs.map(strip) } })
+    const old = (await organiser()).teams.find((team) => team.id === home.id)!
+    expect(old.sheet.starters[6]!.id).toBe(`${home.id}-6`)
+    await patch({ homeScore: 1, report: { home: goals({ by: ref(old, 6), assist: null }) } })
+    const { data } = await resave(old, (sheet) => void (sheet.starters[6]!.number = 77))
+    expect(data.sheet.starters[6]).toMatchObject({ id: `${home.id}-6`, number: 77 })
+  })
+
+  it('names nobody from a team that is not public', async () => {
+    const captain = ref(away, 0)
+    await patch({
+      homeScore: 1,
+      awayScore: 1,
+      report: { home: goals({ by: ref(home, 6), assist: null }), away: { goals: [{ by: captain, assist: ref(away, 1) }], yellow: [captain], red: [captain] }, best: captain },
+    })
+    await call('PATCH', `/api/organiser/teams/${away.id}`, { status: 'pending' })
+    const { matches } = await publicData()
+    const hidden: Report = { home: { goals: [{ by: ref(home, 6), assist: null }], yellow: [], red: [] }, away: { goals: [{ by: null, assist: null }], yellow: [], red: [] }, best: null }
+    expect(matches[0]).toMatchObject({ awayScore: 1, report: hidden })
+    expect(JSON.stringify(matches)).not.toContain(captain.id)
+    // The organisers still see it, and it is back once the team is.
+    expect((await organiser()).matches[0]!.report!.best).toEqual(captain)
   })
 })
 

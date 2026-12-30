@@ -56,7 +56,9 @@ export function TournamentProvider({ children }: { children: ReactNode }) {
   }, [reload])
 
   const value = useMemo<Tournament>(() => {
-    const { settings, teams, held, matches } = data ?? EMPTY
+    const { teams, held, matches } = data ?? EMPTY
+    // Just after an update, a stored answer may still lack the newest settings.
+    const settings = { ...EMPTY.settings, ...data?.settings }
     const open = Math.max(0, settings.maxTeams - teams.length - held)
     const over = settings.date !== '' && sydneyDate(now) > settings.date
     const lost = failed && data === null

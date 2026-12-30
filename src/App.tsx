@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Outlet, Route, Routes, useLocation } from 'react-router'
-import { Footer } from './components/Frame'
+import { Bar, Footer } from './components/Frame'
 import { Entry } from './pages/Entry'
 import { Fixtures } from './pages/Fixtures'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
 import { Register } from './pages/Register'
 import { Rules } from './pages/Rules'
+import { Stats } from './pages/Stats'
 import { TablePage } from './pages/TablePage'
 import { Team } from './pages/Team'
 import { Teams } from './pages/Teams'
@@ -22,6 +23,7 @@ function Site() {
   }, [pathname])
   return (
     <>
+      <Bar />
       <Outlet />
       <Footer />
     </>
@@ -35,6 +37,7 @@ export function App() {
         <Route index element={<Home />} />
         <Route path="table" element={<TablePage />} />
         <Route path="fixtures" element={<Fixtures />} />
+        <Route path="stats" element={<Stats />} />
         <Route path="teams" element={<Teams />} />
         <Route path="teams/:id" element={<Team />} />
         <Route path="register" element={<Register />} />

@@ -1,12 +1,14 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { Settings } from '../../shared/types'
+import { STAT_NAMES, STATS } from '../../shared/stats'
+import type { Settings, StatId } from '../../shared/types'
 import type { Errors } from '../../shared/validation'
 import { FieldError, TextInput } from '../components/TextInput'
 import { ApiError } from '../lib/api'
 import { useOrganiser } from './context'
 
-type Edits = Partial<Record<keyof Settings, string | boolean>>
+type Edit = string | boolean | StatId[]
+type Edits = Partial<Record<keyof Settings, Edit>>
 
 export function SettingsForm() {
   const { data, send } = useOrganiser()
@@ -17,8 +19,8 @@ export function SettingsForm() {
   const form = useRef<HTMLFormElement>(null)
   const changed = Object.keys(edits).length > 0
 
-  const edit = (key: keyof Settings, value: string | boolean) => {
-    const same = value === (typeof value === 'boolean' ? settings[key] : String(settings[key] ?? ''))
+  const edit = (key: keyof Settings, value: Edit) => {
+    const same = String(value) === String(settings[key] ?? '')
     const { [key]: _old, ...rest } = edits
     setEdits(same ? rest : { ...rest, [key]: value })
     if (errors[key]) setErrors(({ [key]: _gone, ...others }) => others)
@@ -30,6 +32,8 @@ export function SettingsForm() {
     error: errors[key],
     autoComplete: 'off',
   })
+
+  const stats = (edits.stats as StatId[] | undefined) ?? settings.stats
 
   async function save(event: React.FormEvent) {
     event.preventDefault()
@@ -98,6 +102,24 @@ export function SettingsForm() {
           Shows near the end of the home page, first paragraph larger. Good for food, parking and what to bring. Leave an empty line
           between paragraphs.
         </LongText>
+      </Block>
+
+      <Block
+        title="Stats"
+        note="Choose what the Stats page shows. Clean sheets and team goals count themselves. For the others, choose the players on the Matches tab. It only asks for what is ticked here."
+      >
+        <div className="checks">
+          {STATS.map((stat) => (
+            <label className="check" key={stat}>
+              <input
+                type="checkbox"
+                checked={stats.includes(stat)}
+                onChange={({ target }) => edit('stats', STATS.filter((other) => (other === stat ? target.checked : stats.includes(other))))}
+              />
+              {STAT_NAMES[stat]}
+            </label>
+          ))}
+        </div>
       </Block>
 
       <Block title="Contact" note="Both show on the public site.">

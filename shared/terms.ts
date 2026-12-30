@@ -22,7 +22,7 @@ Referees and organisers have the final say. We can send home anyone who is viole
 The prizes are on the home page. Ask us about any conditions before you register.
 
 # Your details
-Once a team is confirmed, its name, shirt, and players’ names, positions and numbers are public on this website. The captain’s email and mobile are only for the organisers, who use them to run the tournament. Ask us if you want any of this corrected or removed.
+Once a team is confirmed, its name, shirt and results are public on this website, with its players’ names, positions, numbers, goals and cards. The captain’s email and mobile are only for the organisers, who use them to run the tournament. Ask us if you want any of this corrected or removed.
 
 # This website
 We try to keep the times, scores and table right, but they can change. Check with us if something matters to you.

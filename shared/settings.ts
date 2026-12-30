@@ -1,4 +1,5 @@
 import { bankAccount } from './payment'
+import { STATS } from './stats'
 import { DEFAULT_TERMS } from './terms'
 import type { PrivateSetting, PublicSettings, Settings } from './types'
 
@@ -22,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   registrationOpen: true,
   groups: 4,
   knockout: 8,
+  stats: STATS,
   info: 'Food stalls and refreshments run all day. Come hungry, and bring your friends and family to watch.',
   contactEmail: '',
   contactInstagram: '',

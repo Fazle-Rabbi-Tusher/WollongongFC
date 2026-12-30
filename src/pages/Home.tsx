@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { formatDate, formatTimeRange, money } from '../../shared/format'
 import { FORMATION_IDS, FORMATIONS } from '../../shared/formations'
-import { resolver, winnerSide } from '../../shared/knockout'
+import { plannedKnockouts, resolver, winnerSide } from '../../shared/knockout'
 import { byKickoff, tables } from '../../shared/standings'
 import type { FormationId } from '../../shared/types'
 import { Drink } from '../art/Drink'
@@ -14,6 +14,7 @@ import { Trophy } from '../art/Trophy'
 import { CopyButton } from '../components/CopyButton'
 import { FormationPicker } from '../components/FormationPicker'
 import { Top } from '../components/Frame'
+import { LeaderList } from '../components/LeaderList'
 import { LoadFailed } from '../components/LoadFailed'
 import { Marker } from '../components/Marker'
 import { MatchList } from '../components/Matches'
@@ -33,7 +34,7 @@ export function Home() {
           <>
             <Prizes />
             <TableSection />
-            <MatchSection />
+            <MatchDay />
             <PickYourSeven />
             <TheDay />
           </>
@@ -212,22 +213,47 @@ function TableSection() {
   )
 }
 
-/** What is next, or the latest results once everything has been played. */
-function MatchSection() {
-  const { matches } = useTournament()
-  if (!matches.length) return null
+/** Fixtures and top scorers, side by side where there is room. */
+function MatchDay() {
+  const { settings, ready } = useTournament()
+  if (!ready) return null
+  const paired = settings.stats.includes('goals')
+  return (
+    <div className={paired ? 'section wrap match-day paired' : 'section wrap match-day'}>
+      <MatchSection compact={paired} />
+      {paired && (
+        <section aria-labelledby="scorers-title">
+          <div className="section-head">
+            <h2 id="scorers-title" className="title">
+              Top scorers
+            </h2>
+            <Link to="/stats">All stats</Link>
+          </div>
+          <LeaderList stat="goals" limit={5} />
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** What is next, or the latest results once everything has been played. Before the draw, the knockouts to come. */
+function MatchSection({ compact }: { compact: boolean }) {
+  const { matches, settings } = useTournament()
+  const drawn = matches.length > 0
   const ordered = [...matches].sort(byKickoff)
   const coming = ordered.filter((match) => !match.final)
-  const shown = coming.length ? coming.slice(0, 5) : ordered.slice(-5)
+  const planned = drawn ? [] : plannedKnockouts(settings)
+  const shown = !drawn ? planned.slice(0, 4) : coming.length ? coming.slice(0, 5) : ordered.slice(-5)
   return (
-    <section className="section wrap home-matches" aria-labelledby="matches-title">
+    <section aria-labelledby="matches-title">
       <div className="section-head">
         <h2 id="matches-title" className="title">
-          {coming.length ? 'Next up' : 'Results'}
+          {drawn && !coming.length ? 'Results' : 'Fixtures'}
         </h2>
         <Link to="/fixtures">All fixtures</Link>
       </div>
-      <MatchList matches={shown} />
+      {!drawn && <p className="match-day-note">Group matches and kick-off times go up once the draw is made.</p>}
+      {shown.length > 0 && <MatchList matches={shown} all={drawn ? undefined : planned} compact={compact} />}
     </section>
   )
 }

@@ -16,9 +16,9 @@
 }
 .sheet-pitch-in {
   position: sticky;
-  top: 20px;
-  /* Always fits on the screen, bench and all. */
-  width: clamp(280px, calc((100svh - 215px) * 0.79), 100%);
+  top: calc(var(--bar) + 20px);
+  /* Always fits on the screen under the menu, bench and all. */
+  width: clamp(280px, calc((100svh - var(--bar) - 215px) * 0.79), 100%);
   margin-left: auto;
 }
 .sheet-pitch .field {

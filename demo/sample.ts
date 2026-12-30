@@ -1,5 +1,7 @@
+import { squadOf } from '../shared/formations'
+import { resolver } from '../shared/knockout'
 import { addMinutes, knockoutPlan, scheduleGroups, timeKnockouts } from '../shared/schedule'
-import type { FormationId, KitPattern, Line, Match, Registration } from '../shared/types'
+import type { FormationId, KitPattern, Line, Match, Player, Registration } from '../shared/types'
 
 /**
  * Made-up teams for the preview and for trying things locally. The names are
@@ -66,6 +68,25 @@ export async function addTeams(call: Call, count: number, paid: number) {
   return ids
 }
 
+/** Places on the team sheet, so that forwards score most of the goals. */
+const SCORERS = [6, 4, 6, 5, 3, 6, 2, 6, 4, 1]
+
+/** Who scored, who was booked and who played best in the match numbered `n`. */
+function reportOn(n: number, squads: [Player[], Player[]], scores: [number, number]) {
+  const sides = squads.map((squad, side) => ({
+    goals: Array.from({ length: scores[side]! }, (_, goal) => {
+      const turn = n * 3 + side * 5 + goal * 7
+      if (n === 8 && goal === 1) return { by: 'own', assist: null }
+      return { by: squad[SCORERS[turn % 10]!], assist: turn % 4 ? squad[SCORERS[(turn + 3) % 10]!] : null }
+    }),
+    yellow: n % 4 === side ? [squad[2 + (n % 3)]] : [],
+    red: n === 5 && side ? [squad[1]] : [],
+  }))
+  const better = scores[0] >= scores[1] ? 0 : 1
+  const best: Player | null = (scores[0] + scores[1] ? squads[better][SCORERS[n % 10]!] : squads[0][0]) ?? null
+  return { home: sides[0], away: sides[1], best }
+}
+
 /** Four groups of three, all played, with the knockouts under way. */
 export async function playMatchDay(call: Call, ids: string[]) {
   const groups: Record<string, string[]> = { A: [], B: [], C: [], D: [] }
@@ -76,10 +97,17 @@ export async function playMatchDay(call: Call, ids: string[]) {
   const draft = scheduleGroups(groups, { start: '10:00', gap: 30, pitches: 2 })
   const played = await call<Match[]>('POST', 'organiser/matches', { replace: 'group', matches: draft })
   const scores = [[2, 1], [0, 0], [3, 1], [1, 2], [4, 0], [1, 1], [2, 0], [0, 1], [2, 2], [3, 2], [1, 0], [0, 2]]
+  const { teams } = await call<{ teams: Registration[] }>('GET', 'organiser')
+  const squadFor = (id: string | null) => squadOf(teams.find((team) => team.id === id)!.sheet)
+  const finish = (match: Match, n: number, home: string | null, away: string | null, result: Partial<Match>) => {
+    const report = reportOn(n, [squadFor(home), squadFor(away)], [result.homeScore!, result.awayScore!])
+    if (result.final === false) report.best = null
+    return call('PATCH', `organiser/matches/${match.id}`, { final: true, ...result, report })
+  }
   await Promise.all(
     played.map((match, i) => {
       const [homeScore, awayScore] = scores[i % scores.length]!
-      return call('PATCH', `organiser/matches/${match.id}`, { homeScore, awayScore, final: true })
+      return finish(match, i, match.home.teamId, match.away.teamId, { homeScore, awayScore })
     }),
   )
   const bracket = timeKnockouts(knockoutPlan(['A', 'B', 'C', 'D'], 8)!, {
@@ -90,11 +118,21 @@ export async function playMatchDay(call: Call, ids: string[]) {
   const all = await call<Match[]>('POST', 'organiser/matches', { replace: 'knockout', matches: bracket })
   const knockouts = all.filter((match) => match.stage !== 'group')
   const results = [
-    { homeScore: 2, awayScore: 0, final: true },
-    { homeScore: 1, awayScore: 1, homePens: 4, awayPens: 3, final: true },
-    { homeScore: 0, awayScore: 1, final: true },
-    { homeScore: 3, awayScore: 2, final: true },
+    { homeScore: 2, awayScore: 0 },
+    { homeScore: 1, awayScore: 1, homePens: 4, awayPens: 3 },
+    { homeScore: 0, awayScore: 1 },
+    { homeScore: 3, awayScore: 2 },
     { homeScore: 1, awayScore: 0, final: false },
   ]
-  await Promise.all(results.map((result, i) => call('PATCH', `organiser/matches/${knockouts[i]!.id}`, result)))
+  // The semi-final needs the winners of the quarter-finals before it.
+  for (const round of [knockouts.slice(0, 4), knockouts.slice(4, 5)]) {
+    const { matches } = await call<{ matches: Match[] }>('GET', 'organiser')
+    const resolve = resolver(teams.map(({ id, sheet, group }) => ({ id, name: sheet.teamName, group })), matches)
+    await Promise.all(
+      round.map((match) => {
+        const n = knockouts.indexOf(match)
+        return finish(match, played.length + n, resolve(match.home), resolve(match.away), results[n]!)
+      }),
+    )
+  }
 }

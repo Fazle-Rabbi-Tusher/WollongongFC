@@ -1,6 +1,7 @@
 import { isFormation, STARTERS } from './formations'
 import { isDate, isTime } from './format'
 import { bankAccount } from './payment'
+import { STATS } from './stats'
 import type { Captain, Kit, KitPattern, KnockoutSize, Line, Mailbox, Player, Settings, Substitute, TeamSheet } from './types'
 
 /** Field path to message, for example { "starters.2.number": "..." }. */
@@ -111,7 +112,7 @@ export function readSheet(
       if (other !== undefined) errors[`${path}.number`] = `${other} already has ${number}.`
       else wearing.set(number, name)
     }
-    return { name, number }
+    return { id: '', name, number }
   }
 
   const givenStarters = array(raw.starters)
@@ -240,6 +241,7 @@ export function validateSettings(input: unknown, current: Settings): Result<Sett
   }
   // Every group winner needs a place in the knockouts.
   if (next.knockout && next.knockout < next.groups) next.knockout = next.groups > 4 ? 8 : 4
+  if ('stats' in raw) next.stats = STATS.filter((stat) => array(raw.stats).includes(stat))
   if ('registrationOpen' in raw) next.registrationOpen = raw.registrationOpen === true
   paragraphs('info', 4000)
   paragraphs('rules', 20_000)

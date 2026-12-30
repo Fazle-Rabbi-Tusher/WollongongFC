@@ -1,6 +1,6 @@
-import { ORDINALS, STAGE_NAMES } from './schedule'
+import { GROUP_NAMES, knockoutPlan, ORDINALS, STAGE_NAMES } from './schedule'
 import { compareAcross, level, tables, type Row, type Table, type TableTeam } from './standings'
-import type { Match, Side } from './types'
+import type { Match, Settings, Side } from './types'
 
 /** "Semi-final 2", "Final", or "Group A". */
 export function matchTitle(match: Match, matches: Match[]): string {
@@ -30,6 +30,25 @@ export function places(groups: number, size: number): { each: number; best: numb
 export function canFill(sizes: number[], size: number): boolean {
   const { each, best } = places(sizes.length, size)
   return each > 0 && sizes.every((teams) => teams >= each) && sizes.filter((teams) => teams > each).length >= best
+}
+
+/** The knockouts as they stand in the settings, to show before the organisers create any matches. */
+export function plannedKnockouts({ groups, knockout, maxTeams }: Pick<Settings, 'groups' | 'knockout' | 'maxTeams'>): Match[] {
+  const sizes = Array.from({ length: groups }, (_, i) => Math.floor((maxTeams + i) / groups))
+  const plan = canFill(sizes, knockout) ? knockoutPlan(GROUP_NAMES.slice(0, groups), knockout) : null
+  return (plan ?? []).map((tie, seq) => ({
+    ...tie,
+    id: `plan${seq}`,
+    seq,
+    group: null,
+    time: '',
+    pitch: '',
+    homeScore: null,
+    awayScore: null,
+    homePens: null,
+    awayPens: null,
+    final: false,
+  }))
 }
 
 /** "The top 2 in each group and the 2 best 3rd-placed teams go through to the quarter-finals." */

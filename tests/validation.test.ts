@@ -21,8 +21,9 @@ describe('registration checks', () => {
     if (!result.ok) return
     expect(result.value.sheet.teamName).toBe('Coastal Kings')
     expect(result.value.captain.mobile).toBe('0412 345 678')
-    expect(result.value.sheet.starters[0]).toEqual({ name: 'Ana Ruiz', number: 1 })
-    expect(result.value.sheet.subs).toEqual([{ name: 'Hana Lee', number: null, line: 'MID' }])
+    // The server gives players their ids. It never takes them from a form.
+    expect(result.value.sheet.starters[0]).toEqual({ id: '', name: 'Ana Ruiz', number: 1 })
+    expect(result.value.sheet.subs).toEqual([{ id: '', name: 'Hana Lee', number: null, line: 'MID' }])
   })
 
   it('asks for the team name, captain and every starter', () => {
@@ -107,6 +108,17 @@ describe('settings checks', () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(Object.keys(result.errors).sort()).toEqual(['alertEmails', 'date', 'fee', 'maxTeams', 'name', 'squadMin'])
+  })
+
+  it('keeps the chosen stats, in their usual order', () => {
+    const chosen = (stats: unknown) => {
+      const result = validateSettings({ stats }, DEFAULT_SETTINGS)
+      return result.ok && result.value.stats
+    }
+    expect(DEFAULT_SETTINGS.stats).toHaveLength(6)
+    expect(chosen(['cards', 'goals', 'goals', 'shots'])).toEqual(['goals', 'cards'])
+    expect(chosen([])).toEqual([])
+    expect(chosen('goals')).toEqual([])
   })
 
   it('reduces an Instagram link to the handle, however long the link is', () => {

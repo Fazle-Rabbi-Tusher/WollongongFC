@@ -1,8 +1,10 @@
 import { Link, useParams } from 'react-router'
+import { plural } from '../../shared/format'
 import { FORMATIONS } from '../../shared/formations'
 import { resolver } from '../../shared/knockout'
 import { byKickoff } from '../../shared/standings'
-import type { Line, PublicPlayer } from '../../shared/types'
+import { playerTallies, type PlayerTally } from '../../shared/stats'
+import type { Line, PublicPlayer, StatId } from '../../shared/types'
 import { Field } from '../art/Field'
 import { Kit } from '../art/Kit'
 import { keeperKit } from '../art/kits'
@@ -16,9 +18,24 @@ import './teams.css'
 
 const HEADINGS: Record<Line, string> = { GK: 'Goalkeepers', DEF: 'Defenders', MID: 'Midfielders', FWD: 'Forwards' }
 
+/** "2 goals, 1 assist", from the stats that are switched on. */
+function recordText(tally: PlayerTally | undefined, stats: StatId[]): string {
+  if (!tally) return ''
+  const shows = (stat: StatId, count: number) => count > 0 && stats.includes(stat)
+  return [
+    shows('goals', tally.goals) && plural(tally.goals, 'goal'),
+    shows('assists', tally.assists) && plural(tally.assists, 'assist'),
+    shows('best', tally.best) && `player of the match${tally.best > 1 ? ` ${tally.best} times` : ''}`,
+    shows('cards', tally.yellow) && plural(tally.yellow, 'yellow card'),
+    shows('cards', tally.red) && plural(tally.red, 'red card'),
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 export function Team() {
   const { id } = useParams()
-  const { teams, matches, ready, failed } = useTournament()
+  const { teams, matches, settings, ready, failed } = useTournament()
   const team = teams.find((other) => other.id === id)
   useTitle(team?.name ?? 'Team')
   if (!team && ready) return <NotFound />
@@ -38,6 +55,7 @@ export function Team() {
     ...team.starters.flatMap((player, i) => (player ? [{ ...player, line: spots[i]!.line, sub: false }] : [])),
     ...team.subs.map((player) => ({ ...player, sub: true })),
   ]
+  const tallies = playerTallies(matches)
   const resolve = resolver(teams, matches)
   const theirs = matches
     .filter((match) => resolve(match.home) === team.id || resolve(match.away) === team.id)
@@ -81,16 +99,20 @@ export function Team() {
               <div key={line} className="squad-line">
                 <h3>{players.length === 1 ? HEADINGS[line].slice(0, -1) : HEADINGS[line]}</h3>
                 <ul>
-                  {players.map((player, i) => (
-                    <li key={i}>
-                      <Kit kit={line === 'GK' ? keeperKit(team.kit) : team.kit} number={player.number} small />
-                      <span>
-                        {player.name}
-                        {player.captain && <em>Captain</em>}
-                        {player.sub && <em>Substitute</em>}
-                      </span>
-                    </li>
-                  ))}
+                  {players.map((player, i) => {
+                    const record = recordText(tallies.get(player.id), settings.stats)
+                    return (
+                      <li key={i}>
+                        <Kit kit={line === 'GK' ? keeperKit(team.kit) : team.kit} number={player.number} small />
+                        <span>
+                          {player.name}
+                          {player.captain && <em>Captain</em>}
+                          {player.sub && <em>Substitute</em>}
+                          {record && <span className="squad-record">{record}</span>}
+                        </span>
+                      </li>
+                    )
+                  })}
                 </ul>
               </div>
             )

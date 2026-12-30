@@ -8,24 +8,29 @@ import { useTournament } from '../lib/tournament'
 import { CopyButton } from './CopyButton'
 import './frame.css'
 
-/** The turf at the top of every page, with the navigation on it. */
-export function Top({ children, className = '' }: { children: ReactNode; className?: string }) {
+/** The menu on every public page. It stays in view, on phones without its first row. */
+export function Bar() {
   const { settings, ready, canRegister } = useTournament()
   const { pathname } = useLocation()
   const entry = ownEntry.read()
   return (
-    <header className={`top turf on-turf ${className}`}>
+    <nav className="bar on-dark" aria-label="Main">
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <nav className="nav wrap" aria-label="Main">
+      <div className="wrap bar-in">
         <Link to="/" className="nav-home" aria-label={`${settings.name}, home`}>
           <Crest />
         </Link>
         <div className="nav-links">
           <NavLink to="/table">Table</NavLink>
           <NavLink to="/fixtures">Fixtures</NavLink>
+          {settings.stats.length > 0 && <NavLink to="/stats">Stats</NavLink>}
           <NavLink to="/teams">Teams</NavLink>
+          <NavLink to="/rules">
+            <span className="nav-long">Game rules</span>
+            <span className="nav-short">Rules</span>
+          </NavLink>
         </div>
         {entry
           ? !pathname.startsWith('/entry') && (
@@ -36,15 +41,17 @@ export function Top({ children, className = '' }: { children: ReactNode; classNa
           : canRegister &&
             pathname !== '/register' && (
               <Link to="/register" className="btn light small nav-register" data-ready={ready}>
-                <span>
-                  Register<span className="nav-more"> your team</span>
-                </span>
+                Register your team
               </Link>
             )}
-      </nav>
-      {children}
-    </header>
+      </div>
+    </nav>
   )
+}
+
+/** The turf at the top of every page. */
+export function Top({ children, className }: { children: ReactNode; className: string }) {
+  return <header className={`top turf on-turf ${className}`}>{children}</header>
 }
 
 interface PageTopProps {

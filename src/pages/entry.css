@@ -12,7 +12,6 @@
 }
 .entry > .entry-editor {
   grid-column: 1 / -1;
-  scroll-margin-top: 20px;
 }
 
 /* ---------- payment ---------- */

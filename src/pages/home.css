@@ -3,7 +3,7 @@
   --ball: clamp(280px, min(37vw, 64vh), 640px);
   display: flex;
   flex-direction: column;
-  min-height: min(92svh, 860px, 62vw + 120px);
+  min-height: calc(min(92svh, 860px, 62vw + 120px) - var(--bar));
 }
 .hero-ball {
   position: absolute;
@@ -74,6 +74,14 @@
 }
 .offer {
   font-size: 17px;
+}
+
+/* Clears the buttons on a tablet held upright. */
+@media (min-width: 761px) and (max-width: 880px) {
+  .hero-ball {
+    left: 85%;
+    top: 40%;
+  }
 }
 
 /* On phones the white line runs down into a white panel that holds the facts. */
@@ -232,8 +240,23 @@
 .section {
   padding-block: clamp(48px, 7vw, 92px);
 }
-.home-matches {
+.match-day {
   padding-top: 0;
+}
+.match-day.paired {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: clamp(48px, 7vw, 72px) clamp(28px, 5vw, 68px);
+}
+.match-day > section {
+  min-width: 0;
+}
+/* Two titles on one row, so smaller than the ones that stand alone. */
+.paired .title {
+  font-size: clamp(44px, 4.6vw, 62px);
+}
+.match-day-note {
+  margin-bottom: 16px;
 }
 .section-head {
   display: flex;

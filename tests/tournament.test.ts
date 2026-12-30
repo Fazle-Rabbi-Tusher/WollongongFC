@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { priceAt } from '../shared/fees'
 import { formatDate, formatTimeRange, money, sydneyDate } from '../shared/format'
 import { FORMATION_IDS, FORMATIONS, reshape } from '../shared/formations'
-import { canFill, goingThrough, matchTitle, resolver, whoGoesThrough } from '../shared/knockout'
+import { canFill, goingThrough, matchTitle, plannedKnockouts, resolver, whoGoesThrough } from '../shared/knockout'
 import { drawGroups, GROUP_NAMES, knockoutPlan, roundRobin, scheduleGroups, timeKnockouts } from '../shared/schedule'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import { standings, tables } from '../shared/standings'
@@ -150,6 +150,22 @@ describe('knockouts', () => {
 
   it('names and numbers each match', () => {
     expect(semis.map((semi) => matchTitle(semi, semis))).toEqual(['Semi-final 1', 'Semi-final 2', 'Final'])
+  })
+
+  it('can be shown before the draw, straight from the settings', () => {
+    const plan = plannedKnockouts({ groups: 2, knockout: 8, maxTeams: 12 })
+    expect(plan.map((tie) => matchTitle(tie, plan))).toEqual([
+      ...[1, 2, 3, 4].map((n) => `Quarter-final ${n}`),
+      ...[1, 2].map((n) => `Semi-final ${n}`),
+      'Final',
+    ])
+    expect(plan.slice(0, 4).flatMap((tie) => [tie.home.label, tie.away.label]).sort()).toEqual(
+      ['A', 'B'].flatMap((group) => ['1st', '2nd', '3rd', '4th'].map((place) => `${place} Group ${group}`)).sort(),
+    )
+    expect(plan.every((tie) => !tie.time && tie.homeScore === null)).toBe(true)
+    expect(plannedKnockouts({ groups: 4, knockout: 0, maxTeams: 12 })).toEqual([])
+    // Four teams cannot fill eight places.
+    expect(plannedKnockouts({ groups: 4, knockout: 8, maxTeams: 4 })).toEqual([])
   })
 
   it('fills places from the table only once a group has finished', () => {

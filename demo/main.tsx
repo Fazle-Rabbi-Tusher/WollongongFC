@@ -74,7 +74,7 @@ async function startCup(stage: Stage, saved?: Saved) {
 }
 
 /** "/teams/ab12" is "#teams-ab12" in the address, so Back works and a view can be linked to. */
-const VIEWS = ['', 'table', 'fixtures', 'teams', 'register', 'rules', 'terms', 'organiser']
+const VIEWS = ['', 'table', 'fixtures', 'stats', 'teams', 'register', 'rules', 'terms', 'organiser']
 const toHash = (path: string) => path.slice(1).replace('/', '-')
 function fromHash() {
   const [view = '', ...rest] = location.hash.slice(1).split('-')
