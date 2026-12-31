@@ -18,6 +18,7 @@
   font-size: 18px;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 /* The card or the sign itself, beside the rule about it. */
 .rules li:is([data-card], [data-sign]) {

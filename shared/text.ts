@@ -18,9 +18,13 @@ export function readText(value: string): TextPart[] {
 
 export const bansStuds = (line: string) => /\bno\b[^.]*\bstud/i.test(line)
 
-/** The organisers' own words against studded boots, if their game rules have any. */
-export function studsRule(rules: string): string | undefined {
-  return readText(rules)
+/** The organisers' own words against studded boots, if their game rules have any, and what else that rule says. */
+export function studsRule(rules: string): { ban: string; more: string } | undefined {
+  const rule = readText(rules)
     .flatMap((part) => ('items' in part ? part.items : 'text' in part ? part.text : part.heading))
     .find(bansStuds)
+  if (!rule) return undefined
+  const sentences = rule.replace(/([.!?])\s+/g, '$1\n').split('\n')
+  const ban = sentences.find(bansStuds) ?? rule
+  return { ban: ban.replace(/\.$/, ''), more: sentences.filter((sentence) => sentence !== ban).join(' ') }
 }

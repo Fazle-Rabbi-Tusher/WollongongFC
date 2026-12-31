@@ -189,8 +189,9 @@ describe('longer texts', () => {
   })
 
   it('puts up the sign while a rule says no studs', () => {
-    expect(studsRule(DEFAULT_SETTINGS.rules)).toBe('Strictly no studded boots.')
-    expect(studsRule('# Boots\n1. No metal studs')).toBe('No metal studs')
+    expect(studsRule(DEFAULT_SETTINGS.rules)).toEqual({ ban: 'Strictly no studded boots', more: 'Turf shoes with small rubber studs are fine.' })
+    expect(studsRule('# Boots\n1. No metal studs')).toEqual({ ban: 'No metal studs', more: '' })
+    expect(studsRule('Wear flat shoes. No studs! Thank you.')).toEqual({ ban: 'No studs!', more: 'Wear flat shoes. Thank you.' })
     for (const rules of ['', 'Moulded studs are fine.', 'There is no offside. Studs are fine.']) expect(studsRule(rules)).toBeUndefined()
   })
 

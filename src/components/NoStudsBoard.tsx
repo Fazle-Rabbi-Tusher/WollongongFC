@@ -10,10 +10,12 @@ export function NoStudsBoard() {
   if (!ready || !rule) return null
   return (
     <div className="studs-board">
-      <p className="wrap">
+      <div className="wrap">
         <NoStuds />
-        <span>{rule.replace(/\.$/, '')}</span>
-      </p>
+        <p>
+          <strong>{rule.ban}</strong> {rule.more}
+        </p>
+      </div>
     </div>
   )
 }

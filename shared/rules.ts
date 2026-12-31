@@ -12,7 +12,7 @@ export const DEFAULT_RULES = `The normal laws of football apply, except where th
 - A team that is more than 10 minutes late forfeits the match.
 
 # On the pitch
-- Strictly no studded boots.
+- Strictly no studded boots. Turf shoes with small rubber studs are fine.
 - Throw-ins are taken with the feet. Kick the ball in from where it went out.
 - You cannot score straight from a kick-in.
 - There is no offside.
@@ -23,7 +23,7 @@ export const DEFAULT_RULES = `The normal laws of football apply, except where th
 - A foul or handball gives the other team a free kick. In your own penalty area, it gives them a penalty.
 - Stay at least 5 metres from the ball when the other team has a free kick, corner or kick-in.
 - Yellow card: a warning.
-- Red card: the player goes off for 2 minutes.
+- Red card: the player goes off for 2 minutes, and the team plays with one less.
 
 # Respect
 - We do not tolerate racism or any kind of disrespect.
