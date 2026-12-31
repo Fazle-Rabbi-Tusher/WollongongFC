@@ -16,7 +16,8 @@ We may have to change the date, times, venue, draw or format, for example becaus
 
 # On the day
 Everyone plays at their own risk, and each player is responsible for being fit to play.
-Referees and organisers have the final say. We can send home anyone who is violent or abusive.
+Every team plays by the game rules on this website. Referees and organisers have the final say.
+We can ban a player, or send anyone home, for racism, violence, abuse or disrespect.
 
 # Prizes
 The prizes are on the home page. Ask us about any conditions before you register.

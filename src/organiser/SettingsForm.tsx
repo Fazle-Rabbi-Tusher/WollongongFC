@@ -128,16 +128,16 @@ export function SettingsForm() {
       </Block>
 
       <Block title="Game rules">
-        <LongText {...field('rules')} label="Your rules" rows={10}>
+        <LongText {...field('rules')} label="Your rules" rows={14}>
           On <Link to="/rules">their own page</Link>, behind the Game rules button. The page says “Coming soon” while this is empty. Start a line
-          with # for a heading, or with - for a dot point.
+          with # for a heading, and give each rule a line of its own.
         </LongText>
       </Block>
 
       <Block title="Terms and conditions">
         <LongText {...field('terms')} label="Your terms" rows={14}>
-          On <Link to="/terms">their own page</Link>, linked at the bottom of every page and on the sign-up form. Leave this empty to take the
-          page away.
+          On <Link to="/terms">their own page</Link>, linked at the bottom of every page. Captains have to tick that they agree before they can
+          register. Leave this empty to take the page and the tick box away.
         </LongText>
       </Block>
 

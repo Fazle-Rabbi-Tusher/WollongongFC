@@ -8,4 +8,5 @@ export const entry = () => ({
     starters: players.map((name, i) => ({ name, number: String(i + 1) })),
     subs: [{ name: 'Hana Lee', number: '', line: 'MID' }] as { name: string; number: string; line: string }[],
   },
+  agreed: true,
 })

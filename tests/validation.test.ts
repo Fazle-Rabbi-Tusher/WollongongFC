@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { STARTERS } from '../shared/formations'
 import { bankAccount } from '../shared/payment'
 import { DEFAULT_SETTINGS } from '../shared/settings'
+import { TIEBREAK } from '../shared/standings'
 import { readText } from '../shared/text'
 import { tidyMobile, validateRegistration, validateSettings } from '../shared/validation'
 import { entry, players } from './fixtures'
@@ -180,9 +182,17 @@ describe('longer texts', () => {
     for (const text of ['7-a-side, 10 players a squad', '-5 degrees', '2027 is the first year', '10am kick-off']) expect(readText(text)).toEqual([{ text }])
   })
 
-  it('starts with terms to check, and no rules', () => {
-    const headings = readText(DEFAULT_SETTINGS.terms).flatMap((part) => ('heading' in part ? [part.heading] : []))
-    expect(headings).toEqual(['Registering', 'Paying', 'If your plans change', 'If our plans change', 'On the day', 'Prizes', 'Your details', 'This website'])
-    expect(DEFAULT_SETTINGS.rules).toBe('')
+  it('starts with rules and terms to check', () => {
+    const headings = (text: string) => readText(text).flatMap((part) => ('heading' in part ? [part.heading] : []))
+    expect(headings(DEFAULT_SETTINGS.terms)).toEqual(['Registering', 'Paying', 'If your plans change', 'If our plans change', 'On the day', 'Prizes', 'Your details', 'This website'])
+    expect(headings(DEFAULT_SETTINGS.rules)).toEqual(['Teams and subs', 'Being on time', 'On the pitch', 'Fouls and cards', 'Respect', 'Points and knockouts'])
+  })
+
+  it('has rules that match how the site runs the cup', () => {
+    const { rules, squadMax } = DEFAULT_SETTINGS
+    expect(rules).toContain(`${STARTERS} players on the pitch, including the goalkeeper, and up to ${squadMax - STARTERS} subs`)
+    expect(rules).toContain('A win is worth 3 points, a draw 1 and a loss 0.')
+    expect(TIEBREAK).toBe('Ranked on points, then goal difference, then goals scored.')
+    expect(rules).toContain('Teams level on points are ranked on goal difference, then goals scored.')
   })
 })

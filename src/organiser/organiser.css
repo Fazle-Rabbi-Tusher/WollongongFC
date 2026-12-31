@@ -650,19 +650,6 @@ select[aria-busy='true'] {
 .settings-fields > .btn {
   justify-self: start;
 }
-.check {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  font-weight: 700;
-  font-size: 18px;
-}
-.check input {
-  width: 24px;
-  height: 24px;
-  accent-color: var(--blue);
-}
 .save-bar {
   position: sticky;
   z-index: 10;

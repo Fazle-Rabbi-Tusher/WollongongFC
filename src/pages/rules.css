@@ -1,0 +1,38 @@
+.rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: clamp(40px, 5vw, 64px) clamp(28px, 5vw, 68px);
+}
+.prose + .rules {
+  margin-top: clamp(36px, 5vw, 60px);
+}
+.rules > section {
+  min-width: 0;
+}
+.rules ul {
+  border-top: 4px solid var(--ink);
+}
+.rules li {
+  padding-block: 14px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 18px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* The card itself, beside the rule about it. */
+.rules li[data-card] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.rules li[data-card]::before {
+  content: '';
+  flex: none;
+  width: 22px;
+  height: 30px;
+  border-radius: 3px;
+  background: #f8cb1c;
+}
+.rules li[data-card='red']::before {
+  background: #d3222a;
+}

@@ -1,12 +1,14 @@
+import { readText, type TextPart } from '../../shared/text'
 import { Contact } from '../components/Contact'
 import { PageTop } from '../components/Frame'
 import { LoadFailed } from '../components/LoadFailed'
 import { Prose } from '../components/Prose'
 import { useTitle, useTournament } from '../lib/tournament'
+import './rules.css'
 
 const TITLE = 'Game rules'
 
-/** Says "Coming soon" until the organisers write the rules in Settings. */
+/** Says "Coming soon" while the organisers have no rules in Settings. */
 export function Rules() {
   const { settings, ready, failed } = useTournament()
   useTitle(TITLE)
@@ -17,7 +19,7 @@ export function Rules() {
         {failed && <LoadFailed what="The rules" />}
         {ready &&
           (settings.rules ? (
-            <Prose text={settings.rules} />
+            <RuleBook text={settings.rules} />
           ) : (
             <>
               <h2 className="title">Coming soon</h2>
@@ -30,6 +32,40 @@ export function Rules() {
           </p>
         )}
       </main>
+    </>
+  )
+}
+
+/** Laid out like the Stats page: a list for each heading, with a line under each rule. */
+function RuleBook({ text }: { text: string }) {
+  const intro: TextPart[] = []
+  const lists: { heading: string; rules: string[] }[] = []
+  for (const part of readText(text)) {
+    const list = lists.at(-1)
+    if ('heading' in part) lists.push({ heading: part.heading, rules: [] })
+    else if (!list) intro.push(part)
+    else if ('text' in part) list.rules.push(part.text)
+    else list.rules.push(...part.items.map((item, i) => (part.start === null ? item : `${part.start + i}. ${item}`)))
+  }
+  return (
+    <>
+      {intro.length > 0 && <Prose parts={intro} />}
+      {lists.length > 0 && (
+        <div className="rules">
+          {lists.map(({ heading, rules }, i) => (
+            <section key={i}>
+              <h2 className="subtitle">{heading}</h2>
+              <ul>
+                {rules.map((rule, j) => (
+                  <li key={j} data-card={rule.match(/^(yellow|red) card/i)?.[1]?.toLowerCase()}>
+                    {rule}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
     </>
   )
 }

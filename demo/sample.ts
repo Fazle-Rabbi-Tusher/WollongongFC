@@ -55,6 +55,7 @@ function entry(index: number) {
       starters: players.slice(0, 7),
       subs: players.slice(7).map((player, i) => ({ ...player, line: BENCH[i] })),
     },
+    agreed: true,
   }
 }
 

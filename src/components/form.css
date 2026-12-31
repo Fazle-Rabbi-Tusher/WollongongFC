@@ -56,6 +56,42 @@ textarea[aria-invalid='true'] {
   color: var(--white);
   font-weight: 600;
 }
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 18px;
+}
+.check input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+/* What a captain has to tick. Boxed like the other fields, so it is not missed. */
+.agree {
+  display: grid;
+  gap: 6px;
+  max-width: 520px;
+}
+.agree .check {
+  align-items: flex-start;
+  padding: 16px;
+  background: var(--white);
+  border: 1.5px solid #757c6e;
+  border-radius: 2px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.agree .check:hover {
+  border-color: var(--ink);
+}
+.agree .check[data-wrong] {
+  border: 2px solid var(--bad);
+}
 /* Off screen, so only scripts that fill in everything touch it. */
 .trap {
   position: absolute;

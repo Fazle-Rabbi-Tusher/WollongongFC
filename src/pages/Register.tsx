@@ -3,14 +3,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { formatDate, money, plural } from '../../shared/format'
 import { FORMATION_IDS, isFormation, STARTERS } from '../../shared/formations'
 import type { Captain } from '../../shared/types'
-import { validateRegistration, type Errors } from '../../shared/validation'
+import { validateSignUp, type Errors } from '../../shared/validation'
 import { CaptainFields } from '../components/CaptainFields'
 import { Contact } from '../components/Contact'
 import { PageTop } from '../components/Frame'
 import { KitPicker } from '../components/KitPicker'
 import { LoadFailed } from '../components/LoadFailed'
 import { SheetFields } from '../components/SheetFields'
-import { nextOnEnter, TextInput } from '../components/TextInput'
+import { FieldError, nextOnEnter, TextInput } from '../components/TextInput'
 import { api, ApiError, message } from '../lib/api'
 import { ownEntry, tabStore } from '../lib/browser'
 import { changeFormation, emptyDraft, type SheetDraft } from '../lib/draft'
@@ -70,6 +70,7 @@ interface Saved {
   key: string
   captain: Captain
   draft: SheetDraft
+  agreed: boolean
 }
 
 function RegisterForm() {
@@ -89,10 +90,12 @@ function RegisterForm() {
       key: crypto.randomUUID(),
       captain: { name: '', email: '', mobile: '' },
       draft: emptyDraft(isFormation(asked) ? asked : FORMATION_IDS[0]!, subs),
+      agreed: false,
     }
   })
   const [captain, setCaptain] = useState(start.captain)
   const [draft, setDraft] = useState(start.draft)
+  const [agreed, setAgreed] = useState(start.agreed)
   const [referral, setReferral] = useState('')
   const [attempts, setAttempts] = useState(0)
   const [refused, setRefused] = useState<Errors>({})
@@ -106,12 +109,12 @@ function RegisterForm() {
 
   // Phones often reload a tab after you switch apps to look up a name.
   useEffect(() => {
-    tabStore.write('draft', { key: start.key, captain, draft } satisfies Saved)
-  }, [start.key, captain, draft])
+    tabStore.write('draft', { key: start.key, captain, draft, agreed } satisfies Saved)
+  }, [start.key, captain, draft, agreed])
 
-  const checked = validateRegistration({ captain, sheet: draft }, settings)
+  const checked = validateSignUp({ captain, sheet: draft, agreed }, settings)
   const errors: Errors = attempts ? { ...refused, ...(checked.ok ? {} : checked.errors) } : {}
-  const wrong = Object.keys(errors).filter((path) => path !== 'squad').length
+  const wrong = Object.keys(errors).filter((path) => path !== 'squad' && path !== 'agreed').length
 
   useEffect(() => {
     if (attempts) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -133,7 +136,7 @@ function RegisterForm() {
     if (!checked.ok) return setAttempts(attempts + 1)
     setSending(true)
     try {
-      await api('POST', 'register', { key: start.key, captain, sheet: draft, referral })
+      await api('POST', 'register', { key: start.key, captain, sheet: draft, agreed, referral })
       tabStore.clear('draft')
       ownEntry.write(start.key)
       void reload()
@@ -181,13 +184,29 @@ function RegisterForm() {
             </p>
           )}
           {settings.terms && (
-            <p>
-              By registering, you agree to the{' '}
-              <Link to="/terms" target="_blank">
-                terms and conditions<span className="visually-hidden"> (opens in a new tab)</span>
-              </Link>{' '}
-              for your whole team.
-            </p>
+            <div className="agree">
+              <label className="check" data-wrong={errors.agreed ? true : undefined}>
+                <input
+                  type="checkbox"
+                  name="agreed"
+                  checked={agreed}
+                  onChange={(event) => {
+                    setAgreed(event.target.checked)
+                    setProblem('')
+                  }}
+                  aria-invalid={errors.agreed ? true : undefined}
+                  aria-describedby={errors.agreed && 'agreed-error'}
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link to="/terms" target="_blank">
+                    terms and conditions<span className="visually-hidden"> (opens in a new tab)</span>
+                  </Link>{' '}
+                  for my whole team.
+                </span>
+              </label>
+              <FieldError name="agreed" error={errors.agreed} />
+            </div>
           )}
           <button type="submit" className="btn form-send" disabled={sending}>
             {sending ? 'Registering your team' : 'Register your team'}

@@ -54,6 +54,8 @@ export interface Registration {
   sheet: TeamSheet
   group: string | null
   note: string
+  /** The captain ticked the terms and conditions. Missing if an organiser added the team, or there were no terms. */
+  agreed?: true
 }
 
 export type Stage = 'group' | 'quarter' | 'semi' | 'third' | 'final'

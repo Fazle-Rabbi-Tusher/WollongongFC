@@ -25,7 +25,7 @@ import {
   readCaptain,
   readSheet,
   validateMailbox,
-  validateRegistration,
+  validateSignUp,
   validateSettings,
   type Errors,
 } from '../shared/validation'
@@ -144,15 +144,17 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
     if (active.length >= settings.maxTeams) throw new Refused(409, `All ${settings.maxTeams} places are taken.`)
     if (teams.length >= MAX_STORED_TEAMS) throw new Refused(409, 'Registration is paused. Contact the organisers.')
 
-    const checked = validateRegistration(body, settings)
+    const checked = validateSignUp(body, settings)
     const errors: Errors = checked.ok ? {} : checked.errors
     const wanted = nameKey(clean((body.sheet as { teamName?: unknown } | undefined)?.teamName))
     if (wanted && active.some((team) => nameKey(team.sheet.teamName) === wanted)) {
       errors.teamName = 'Another team already has this name.'
     }
-    if (!checked.ok || Object.keys(errors).length) throw new Refused(422, 'Some details need fixing.', errors)
+    // The form cannot be sent without the tick, so a page that does it is older than the terms and has no box.
+    const problem = errors.agreed ? 'Reload this page, then tick the box to agree to the terms and conditions.' : 'Some details need fixing.'
+    if (!checked.ok || Object.keys(errors).length) throw new Refused(422, problem, errors)
 
-    const team = await newTeam(key, checked.value, settings, teams)
+    const team: Registration = { ...(await newTeam(key, checked.value, settings, teams)), ...(settings.terms ? { agreed: true } : {}) }
     if (!(await store.create(`teams/${id}`, team))) return json({ key }, 200)
     // Noted before replying, so the captain's page can say at once that an email is on its way.
     if (mailer) await logMail(id, { captain: 'sending' }).catch(() => undefined)

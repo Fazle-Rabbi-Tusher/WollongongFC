@@ -1,3 +1,4 @@
+import { readText } from '../../shared/text'
 import { Contact } from '../components/Contact'
 import { PageTop } from '../components/Frame'
 import { LoadFailed } from '../components/LoadFailed'
@@ -18,7 +19,7 @@ export function Terms() {
         {failed && <LoadFailed what="The terms" />}
         {ready && (
           <>
-            <Prose text={settings.terms} />
+            <Prose parts={readText(settings.terms)} />
             <p className="prose-contact">
               <Contact lead="Questions? You can" />
             </p>

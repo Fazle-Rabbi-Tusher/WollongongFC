@@ -13,7 +13,7 @@ You need this repository on GitHub and a free [Netlify](https://app.netlify.com)
 1. In Netlify, choose **Add new project**, then **Import an existing project**. Pick GitHub, then this repository. The build settings fill themselves in.
 2. Before you deploy, add an environment variable called `ORGANISER_PASSWORD`. Use at least 10 characters that nobody could guess, so not the name of the cup. Everyone who runs the cup shares this password. If you miss this step, add it later under **Project configuration**, then **Environment variables**, and deploy again.
 3. Deploy. When it finishes, open the site and add `/organiser` to the address. Sign in.
-4. Open **Settings**. Enter your PayID, your bank account or both, the account name banks show, and a contact for captains. Read the terms and conditions there too, and change anything that is not your rule.
+4. Open **Settings**. Enter your PayID, your bank account or both, the account name banks show, and a contact for captains. Read the game rules and the terms and conditions there too, and change anything that is not your rule.
 
 Teams can now register. New teams show up in the organiser area straight away.
 
@@ -43,6 +43,7 @@ A mailbox that is not Gmail goes in Netlify instead. Under **Project configurati
 Good to know:
 
 - A team that has registered holds a place, shown publicly as "Place held". Its name stays hidden until you mark it as paid.
+- Captains have to tick the terms and conditions before they can register. The terms say that every team plays by the game rules.
 - The price is fixed when a team registers. Changing prices later does not change what registered teams owe.
 - If a captain's email does not go through, their team says so on the Teams tab, and you can send it again from there.
 - Some email apps put the site's emails in spam. Captains are told to look there as soon as they register. Ask anyone who finds one there to mark it as not spam.
