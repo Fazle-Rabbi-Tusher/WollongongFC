@@ -12,6 +12,7 @@ export const DEFAULT_RULES = `The normal laws of football apply, except where th
 - A team that is more than 10 minutes late forfeits the match.
 
 # On the pitch
+- Strictly no studded boots.
 - Throw-ins are taken with the feet. Kick the ball in from where it went out.
 - You cannot score straight from a kick-in.
 - There is no offside.
