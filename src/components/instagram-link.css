@@ -6,6 +6,9 @@
   max-width: 100%;
   text-decoration: none;
 }
+p .instagram {
+  margin-left: 0.2em;
+}
 .instagram svg {
   flex: none;
   width: 1.2em;

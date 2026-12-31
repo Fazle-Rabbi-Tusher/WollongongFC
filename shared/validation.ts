@@ -152,13 +152,13 @@ export function validateRegistration(
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: { captain, sheet } }
 }
 
-/** A captain's own sign-up. They have to agree to the terms, if there are any. */
+/** A captain's own sign-up. They have to agree to the terms and the game rules, if there are any. */
 export function validateSignUp(
   input: unknown,
-  settings: Pick<Settings, 'squadMin' | 'squadMax' | 'terms'>,
+  settings: Pick<Settings, 'squadMin' | 'squadMax' | 'terms' | 'rules'>,
 ): ReturnType<typeof validateRegistration> {
   const checked = validateRegistration(input, settings)
-  if (!settings.terms || object(input).agreed === true) return checked
+  if (object(input).agreed === true || !(settings.terms || settings.rules)) return checked
   return { ok: false, errors: { ...(checked.ok ? {} : checked.errors), agreed: 'Tick this box to register your team.' } }
 }
 

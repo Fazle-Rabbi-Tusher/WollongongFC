@@ -6,7 +6,8 @@ export const DEFAULT_RULES = `The normal laws of football apply, except where th
 - Subs are rolling. A player who comes off can go back on.
 - Tell the referee before you make a sub.
 
-# Being on time
+# Match time
+- Each match has two halves of 10 minutes.
 - Your team must be at the pitch and ready to play when your match is due to start.
 - A team that is more than 10 minutes late forfeits the match.
 
@@ -15,6 +16,7 @@ export const DEFAULT_RULES = `The normal laws of football apply, except where th
 - You cannot score straight from a kick-in.
 - There is no offside.
 - Only the goalkeeper can use their hands, and only inside their own penalty area.
+- The goalkeeper cannot pick up a back pass from a teammate.
 
 # Fouls and cards
 - A foul or handball gives the other team a free kick. In your own penalty area, it gives them a penalty.

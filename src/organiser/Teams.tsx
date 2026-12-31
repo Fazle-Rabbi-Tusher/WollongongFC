@@ -227,7 +227,7 @@ function TeamRow({ team, startOpen, onEdit }: TeamRowProps) {
           <Squad team={team} />
           <div className="team-tools">
             <p>
-              Registered {registeredAt(team.createdAt)}. {team.agreed && 'The captain agreed to the terms. '}
+              Registered {registeredAt(team.createdAt)}. {team.agreed && 'The captain agreed to the terms and game rules. '}
               {status === 'confirmed' && team.confirmedAt && `Marked as paid ${registeredAt(team.confirmedAt)}.`}
               {told && ` We emailed the captain ${told}. If they cannot find it, ask them to look in spam.`}
             </p>

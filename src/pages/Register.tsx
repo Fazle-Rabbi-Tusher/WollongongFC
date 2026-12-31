@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { formatDate, money, plural } from '../../shared/format'
 import { FORMATION_IDS, isFormation, STARTERS } from '../../shared/formations'
@@ -63,6 +63,16 @@ export function Register() {
       </PageTop>
       <RegisterForm />
     </>
+  )
+}
+
+/** Opens beside the form, so nobody loses what they have typed. */
+function NewTab({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} target="_blank">
+      {children}
+      <span className="visually-hidden"> (opens in a new tab)</span>
+    </Link>
   )
 }
 
@@ -183,7 +193,7 @@ function RegisterForm() {
               {problem || [errors.squad, `${plural(wrong, 'field')} above ${wrong === 1 ? 'needs' : 'need'} fixing.`].filter(Boolean).join(' ')}
             </p>
           )}
-          {settings.terms && (
+          {(settings.terms || settings.rules) && (
             <div className="agree">
               <label className="check" data-wrong={errors.agreed ? true : undefined}>
                 <input
@@ -198,11 +208,9 @@ function RegisterForm() {
                   aria-describedby={errors.agreed && 'agreed-error'}
                 />
                 <span>
-                  I agree to the{' '}
-                  <Link to="/terms" target="_blank">
-                    terms and conditions<span className="visually-hidden"> (opens in a new tab)</span>
-                  </Link>{' '}
-                  for my whole team.
+                  My players and I agree to the {settings.terms && <NewTab to="/terms">terms and conditions</NewTab>}
+                  {settings.terms && settings.rules && ' and the '}
+                  {settings.rules && <NewTab to="/rules">game rules</NewTab>}.
                 </span>
               </label>
               <FieldError name="agreed" error={errors.agreed} />

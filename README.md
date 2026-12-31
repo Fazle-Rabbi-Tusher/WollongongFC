@@ -43,7 +43,7 @@ A mailbox that is not Gmail goes in Netlify instead. Under **Project configurati
 Good to know:
 
 - A team that has registered holds a place, shown publicly as "Place held". Its name stays hidden until you mark it as paid.
-- Captains have to tick the terms and conditions before they can register. The terms say that every team plays by the game rules.
+- Captains have to tick that their team agrees to the terms and conditions and the game rules before they can register.
 - The price is fixed when a team registers. Changing prices later does not change what registered teams owe.
 - If a captain's email does not go through, their team says so on the Teams tab, and you can send it again from there.
 - Some email apps put the site's emails in spam. Captains are told to look there as soon as they register. Ask anyone who finds one there to mark it as not spam.

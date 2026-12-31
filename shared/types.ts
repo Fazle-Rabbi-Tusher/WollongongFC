@@ -54,7 +54,7 @@ export interface Registration {
   sheet: TeamSheet
   group: string | null
   note: string
-  /** The captain ticked the terms and conditions. Missing if an organiser added the team, or there were no terms. */
+  /** The captain ticked that the team agrees to the terms and the game rules. Missing if an organiser added the team, or there were neither. */
   agreed?: true
 }
 

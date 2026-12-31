@@ -150,11 +150,11 @@ export function createApi({ store, password, mailer: preset, connect, now = () =
     if (wanted && active.some((team) => nameKey(team.sheet.teamName) === wanted)) {
       errors.teamName = 'Another team already has this name.'
     }
-    // The form cannot be sent without the tick, so a page that does it is older than the terms and has no box.
-    const problem = errors.agreed ? 'Reload this page, then tick the box to agree to the terms and conditions.' : 'Some details need fixing.'
+    // The form cannot be sent without the tick, so a page that does it was opened before there was a box.
+    const problem = errors.agreed ? 'Reload this page. There is now a box to tick before you can register.' : 'Some details need fixing.'
     if (!checked.ok || Object.keys(errors).length) throw new Refused(422, problem, errors)
 
-    const team: Registration = { ...(await newTeam(key, checked.value, settings, teams)), ...(settings.terms ? { agreed: true } : {}) }
+    const team: Registration = { ...(await newTeam(key, checked.value, settings, teams)), ...(settings.terms || settings.rules ? { agreed: true } : {}) }
     if (!(await store.create(`teams/${id}`, team))) return json({ key }, 200)
     // Noted before replying, so the captain's page can say at once that an email is on its way.
     if (mailer) await logMail(id, { captain: 'sending' }).catch(() => undefined)

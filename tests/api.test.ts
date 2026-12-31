@@ -178,19 +178,24 @@ describe('registering a team', () => {
     expect([await emailed(), sent.length]).toEqual([true, 2])
   })
 
-  it('takes a team only once its captain agrees to the terms, if there are any', async () => {
+  it('takes a team only once its captain agrees to the terms and rules, if there are any', async () => {
     const { agreed: _tick, ...unticked } = form()
     for (const body of [unticked, { ...unticked, agreed: false }, { ...unticked, agreed: 'true' }]) {
       const { status, data } = await call<{ fields: object }>('POST', '/api/register', body)
       expect([status, Object.keys(data.fields)]).toEqual([422, ['agreed']])
-      expect(data.error).toBe('Reload this page, then tick the box to agree to the terms and conditions.')
+      expect(data.error).toBe('Reload this page. There is now a box to tick before you can register.')
     }
     expect((await call('POST', '/api/register', { ...unticked, agreed: true })).status).toBe(201)
     await signIn()
     expect((await organiser()).teams.map((team) => team.agreed)).toEqual([true])
 
-    await call('PUT', '/api/organiser/settings', { terms: '' })
-    expect((await call('POST', '/api/register', { ...unticked, key: crypto.randomUUID(), sheet: { ...unticked.sheet, teamName: 'No Terms' } })).status).toBe(201)
+    const other = { ...unticked, key: crypto.randomUUID(), sheet: { ...unticked.sheet, teamName: 'Nothing to Tick' } }
+    for (const left of ['terms', 'rules']) {
+      await call('PUT', '/api/organiser/settings', { terms: '', rules: '', [left]: 'Be kind.' })
+      expect((await call('POST', '/api/register', other)).status).toBe(422)
+    }
+    await call('PUT', '/api/organiser/settings', { terms: '', rules: '' })
+    expect((await call('POST', '/api/register', other)).status).toBe(201)
     expect((await organiser()).teams.map((team) => team.agreed)).toEqual([true, undefined])
   })
 

@@ -185,7 +185,7 @@ describe('longer texts', () => {
   it('starts with rules and terms to check', () => {
     const headings = (text: string) => readText(text).flatMap((part) => ('heading' in part ? [part.heading] : []))
     expect(headings(DEFAULT_SETTINGS.terms)).toEqual(['Registering', 'Paying', 'If your plans change', 'If our plans change', 'On the day', 'Prizes', 'Your details', 'This website'])
-    expect(headings(DEFAULT_SETTINGS.rules)).toEqual(['Teams and subs', 'Being on time', 'On the pitch', 'Fouls and cards', 'Respect', 'Points and knockouts'])
+    expect(headings(DEFAULT_SETTINGS.rules)).toEqual(['Teams and subs', 'Match time', 'On the pitch', 'Fouls and cards', 'Respect', 'Points and knockouts'])
   })
 
   it('has rules that match how the site runs the cup', () => {
