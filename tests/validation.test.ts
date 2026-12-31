@@ -3,7 +3,7 @@ import { STARTERS } from '../shared/formations'
 import { bankAccount } from '../shared/payment'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import { TIEBREAK } from '../shared/standings'
-import { readText } from '../shared/text'
+import { readText, studsRule } from '../shared/text'
 import { tidyMobile, validateRegistration, validateSettings } from '../shared/validation'
 import { entry, players } from './fixtures'
 
@@ -186,6 +186,12 @@ describe('longer texts', () => {
     const headings = (text: string) => readText(text).flatMap((part) => ('heading' in part ? [part.heading] : []))
     expect(headings(DEFAULT_SETTINGS.terms)).toEqual(['Registering', 'Paying', 'If your plans change', 'If our plans change', 'On the day', 'Prizes', 'Your details', 'This website'])
     expect(headings(DEFAULT_SETTINGS.rules)).toEqual(['Teams and subs', 'Match time', 'On the pitch', 'Fouls and cards', 'Respect', 'Points and knockouts'])
+  })
+
+  it('puts up the sign while a rule says no studs', () => {
+    expect(studsRule(DEFAULT_SETTINGS.rules)).toBe('Strictly no studded boots.')
+    expect(studsRule('# Boots\n1. No metal studs')).toBe('No metal studs')
+    for (const rules of ['', 'Moulded studs are fine.', 'There is no offside. Studs are fine.']) expect(studsRule(rules)).toBeUndefined()
   })
 
   it('has rules that match how the site runs the cup', () => {

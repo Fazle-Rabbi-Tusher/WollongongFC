@@ -18,6 +18,7 @@ import { LeaderList } from '../components/LeaderList'
 import { LoadFailed } from '../components/LoadFailed'
 import { Marker } from '../components/Marker'
 import { MatchList } from '../components/Matches'
+import { NoStudsBoard } from '../components/NoStudsBoard'
 import { Standings } from '../components/Standings'
 import { server } from '../lib/api'
 import { useTitle, useTournament } from '../lib/tournament'
@@ -36,6 +37,7 @@ export function Home() {
             <TableSection />
             <MatchDay />
             <PickYourSeven />
+            <NoStudsBoard />
             <TheDay />
           </>
         )}

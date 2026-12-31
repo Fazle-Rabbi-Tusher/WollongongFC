@@ -15,3 +15,12 @@ export function readText(value: string): TextPart[] {
   }
   return parts
 }
+
+export const bansStuds = (line: string) => /\bno\b[^.]*\bstud/i.test(line)
+
+/** The organisers' own words against studded boots, if their game rules have any. */
+export function studsRule(rules: string): string | undefined {
+  return readText(rules)
+    .flatMap((part) => ('items' in part ? part.items : 'text' in part ? part.text : part.heading))
+    .find(bansStuds)
+}

@@ -1,7 +1,9 @@
-import { readText, type TextPart } from '../../shared/text'
+import { bansStuds, readText, type TextPart } from '../../shared/text'
+import { NoStuds } from '../art/NoStuds'
 import { Contact } from '../components/Contact'
 import { PageTop } from '../components/Frame'
 import { LoadFailed } from '../components/LoadFailed'
+import { NoStudsBoard } from '../components/NoStudsBoard'
 import { Prose } from '../components/Prose'
 import { useTitle, useTournament } from '../lib/tournament'
 import './rules.css'
@@ -15,22 +17,25 @@ export function Rules() {
   return (
     <>
       <PageTop title={TITLE} share={settings.rules !== ''} />
-      <main id="main" className="section wrap">
-        {failed && <LoadFailed what="The rules" />}
-        {ready &&
-          (settings.rules ? (
-            <RuleBook text={settings.rules} />
-          ) : (
-            <>
-              <h2 className="title">Coming soon</h2>
-              <p className="message coming-soon">The rules will be on this page before the tournament.</p>
-            </>
-          ))}
-        {ready && (
-          <p className="prose-contact">
-            <Contact lead="Questions? You can" />
-          </p>
-        )}
+      <main id="main">
+        <NoStudsBoard />
+        <div className="section wrap">
+          {failed && <LoadFailed what="The rules" />}
+          {ready &&
+            (settings.rules ? (
+              <RuleBook text={settings.rules} />
+            ) : (
+              <>
+                <h2 className="title">Coming soon</h2>
+                <p className="message coming-soon">The rules will be on this page before the tournament.</p>
+              </>
+            ))}
+          {ready && (
+            <p className="prose-contact">
+              <Contact lead="Questions? You can" />
+            </p>
+          )}
+        </div>
       </main>
     </>
   )
@@ -57,7 +62,8 @@ function RuleBook({ text }: { text: string }) {
               <h2 className="subtitle">{heading}</h2>
               <ul>
                 {rules.map((rule, j) => (
-                  <li key={j} data-card={rule.match(/^(yellow|red) card/i)?.[1]?.toLowerCase()}>
+                  <li key={j} data-card={rule.match(/^(yellow|red) card/i)?.[1]?.toLowerCase()} data-sign={bansStuds(rule) || undefined}>
+                    {bansStuds(rule) && <NoStuds />}
                     {rule}
                   </li>
                 ))}

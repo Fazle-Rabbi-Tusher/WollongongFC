@@ -19,11 +19,16 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-/* The card itself, beside the rule about it. */
-.rules li[data-card] {
+/* The card or the sign itself, beside the rule about it. */
+.rules li:is([data-card], [data-sign]) {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+.rules li svg {
+  flex: none;
+  width: 40px;
+  margin-block: -5px;
 }
 .rules li[data-card]::before {
   content: '';

@@ -130,7 +130,8 @@ export function SettingsForm() {
       <Block title="Game rules">
         <LongText {...field('rules')} label="Your rules" rows={14}>
           On <Link to="/rules">their own page</Link>, behind the Game rules button. Captains have to tick that their team agrees to them. The page
-          says “Coming soon” while this is empty. Start a line with # for a heading, and give each rule a line of its own.
+          says “Coming soon” while this is empty. Start a line with # for a heading, and give each rule a line of its own. The “no studs” sign
+          stays up, there and on the home page, while a rule says no studs.
         </LongText>
       </Block>
 
